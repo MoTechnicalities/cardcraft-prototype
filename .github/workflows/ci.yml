@@ -26,3 +26,7 @@ jobs:
         run: cargo test
       - name: Validate demo stack
         run: cargo run -- --validate examples/demo-stack
+      - name: Render demo card
+        run: |
+          cargo run -- --render examples/demo-stack --card home --output target/demo-home.png
+          test -s target/demo-home.png

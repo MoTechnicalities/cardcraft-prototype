@@ -126,6 +126,26 @@ pub struct StackProject {
     pub cards: Vec<Card>,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SceneLayer {
+    Background,
+    Card,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct SceneObject {
+    pub layer: SceneLayer,
+    pub object: CardObject,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct CardScene {
+    pub card_id: String,
+    pub title: String,
+    pub canvas: CanvasSize,
+    pub objects: Vec<SceneObject>,
+}
+
 impl StackProject {
     pub fn is_blank(&self) -> bool {
         self.cards.iter().all(|card| card.objects.is_empty())
@@ -147,6 +167,35 @@ impl StackProject {
         self.backgrounds
             .iter()
             .find(|background| background.id == id)
+    }
+
+    pub fn scene(&self, card_id: &str) -> Option<CardScene> {
+        let card = self.card(card_id)?;
+        let mut objects = Vec::new();
+        if let Some(background_id) = &card.background
+            && let Some(background) = self.background(background_id)
+        {
+            objects.extend(
+                background
+                    .objects
+                    .iter()
+                    .cloned()
+                    .map(|object| SceneObject {
+                        layer: SceneLayer::Background,
+                        object,
+                    }),
+            );
+        }
+        objects.extend(card.objects.iter().cloned().map(|object| SceneObject {
+            layer: SceneLayer::Card,
+            object,
+        }));
+        Some(CardScene {
+            card_id: card.id.clone(),
+            title: card.title.clone(),
+            canvas: self.manifest.canvas,
+            objects,
+        })
     }
 }
 

@@ -3,7 +3,7 @@ use eframe::egui::{
 };
 
 use crate::{
-    model::{CardObject, StackProject},
+    model::{CardObject, SceneLayer, StackProject},
     storage::save_stack,
 };
 
@@ -313,22 +313,16 @@ impl CardCraftApp {
                 );
                 return;
             };
-            let card = &self.project.cards[card_index];
-            if let Some(background_id) = &card.background
-                && let Some(background) = self.project.background(background_id)
-            {
-                for object in &background.objects {
-                    paint_object(ui, object, origin, scale, false);
-                }
-            }
-
-            let object_count = card.objects.len();
-            for index in 0..object_count {
-                let object = self.project.cards[card_index].objects[index].clone();
-                let response = paint_object(ui, &object, origin, scale, self.mode == Mode::Author);
+            let Some(scene) = self.project.scene(&self.current_card) else {
+                return;
+            };
+            for scene_object in scene.objects {
+                let object = scene_object.object;
+                let editable = self.mode == Mode::Author && scene_object.layer == SceneLayer::Card;
+                let response = paint_object(ui, &object, origin, scale, editable);
                 let object_id = object.id().to_owned();
 
-                if self.mode == Mode::Author {
+                if editable {
                     if response.clicked() {
                         self.selected_object = Some(object_id.clone());
                     }
@@ -351,7 +345,8 @@ impl CardCraftApp {
                             StrokeKind::Outside,
                         );
                     }
-                } else if response.clicked()
+                } else if self.mode == Mode::Present
+                    && response.clicked()
                     && let CardObject::Button { target, .. } = &object
                 {
                     self.current_card.clone_from(target);

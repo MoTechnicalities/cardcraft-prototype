@@ -24,6 +24,7 @@ It is a community prototype, not an official ArtCraft application.
 - Save deterministic, human-readable TOML.
 - Reject duplicate IDs, unsafe paths, invalid geometry, missing backgrounds, and broken card links.
 - Validate a stack without starting the GUI.
+- Render any card to a deterministic PNG without starting the GUI.
 
 Scripting, MCP, images, rich text, undo/redo, card creation, and background editing are deliberately outside this first prototype.
 
@@ -46,6 +47,20 @@ Validate without opening a window:
 ```bash
 cargo run -- --validate examples/demo-stack
 ```
+
+Render a card to PNG without opening a window:
+
+```bash
+cargo run -- --render examples/demo-stack --card home --output home.png
+```
+
+The renderer uses the same resolved scene as the interactive canvas: shared-background
+objects first, followed by card objects in file order. It uses an embedded Ubuntu font,
+with an embedded Hack fallback for symbols, so text rendering does not depend on fonts
+installed on the workstation or CI runner. The logical canvas size is currently used
+as the PNG pixel size.
+
+![Headless render of the demo home card](examples/rendered/home.png)
 
 ## Stack-as-a-folder format
 
@@ -128,10 +143,14 @@ These constraints make the format safe to inspect and practical for Git, `ripgre
 src/model.rs    Typed stack, card, background, and object model
 src/storage.rs  TOML loading, validation, deterministic saving, tests
 src/app.rs      Thin egui authoring and presentation canvas
-src/main.rs     GUI launcher and headless validation command
+src/render.rs   Deterministic tiny-skia PNG renderer with embedded fonts
+src/main.rs     GUI launcher, validator, and headless render command
 ```
 
-The parser is intentionally independent from the GUI. A future MCP server should call the model and storage layer directly instead of automating mouse input.
+The parser and resolved scene are intentionally independent from either renderer. A
+future MCP server should call the model, storage, and renderer directly instead of
+automating mouse input. Agents can render a changed card, inspect the PNG, and compare
+the result in CI without launching `egui`.
 
 ## Next useful contributions
 
@@ -140,8 +159,7 @@ The parser is intentionally independent from the GUI. A future MCP server should
 3. Expose the same commands through an MCP server and CLI.
 4. Add card/background creation and reordering.
 5. Add image objects with stack-relative asset paths.
-6. Add render-to-PNG for agent visual verification.
-7. Add a sandboxed event model only after the object and permission models stabilize.
+6. Add a sandboxed event model only after the object and permission models stabilize.
 
 The high-value MCP milestone is an agent creating a third card, placing objects, linking it into the demo, validating the result, and rendering a preview—all without touching UI internals.
 
@@ -152,6 +170,7 @@ cargo fmt --all -- --check
 cargo clippy --all-targets --all-features -- -D warnings
 cargo test
 cargo run -- --validate examples/demo-stack
+cargo run -- --render examples/demo-stack --card home --output target/demo-home.png
 ```
 
 ## License
