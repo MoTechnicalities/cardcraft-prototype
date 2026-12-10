@@ -1,0 +1,158 @@
+# CardCraft prototype
+
+A small, pure-Rust proof of concept for
+[ArtCraft issue #3082](https://github.com/storytold/artcraft/issues/3082):
+a transparent, folder-backed card stack with a native spatial canvas.
+
+This repository intentionally proves only two things:
+
+1. a stack can be represented as deterministic, reviewable TOML files; and
+2. those files can drive a useful native card canvas without a browser runtime.
+
+It is a community prototype, not an official ArtCraft application.
+
+## What works
+
+- Load and validate a stack folder.
+- Parse stack metadata, cards, shared backgrounds, and objects.
+- Render text, rectangles, and link buttons on an `egui` canvas.
+- Switch between **Author** and **Present** modes.
+- Drag card-layer objects and edit their geometry and properties.
+- Add and delete text, rectangle, and button objects.
+- Navigate between cards through button targets.
+- Save deterministic, human-readable TOML.
+- Reject duplicate IDs, unsafe paths, invalid geometry, missing backgrounds, and broken card links.
+- Validate a stack without starting the GUI.
+
+Scripting, MCP, images, rich text, undo/redo, card creation, and background editing are deliberately outside this first prototype.
+
+## Run it
+
+The default command opens the included two-card relay troubleshooting stack:
+
+```bash
+cargo run
+```
+
+Open another stack folder:
+
+```bash
+cargo run -- /path/to/my-stack
+```
+
+Validate without opening a window:
+
+```bash
+cargo run -- --validate examples/demo-stack
+```
+
+## Stack-as-a-folder format
+
+```text
+demo-stack/
+├── stack.toml
+├── backgrounds/
+│   └── standard.toml
+└── cards/
+    ├── 001_home.toml
+    └── 002_relay.toml
+```
+
+`stack.toml` is the index and owns the stable order of cards:
+
+```toml
+format_version = 1
+title = "Relay Troubleshooting"
+start_card = "home"
+
+[canvas]
+width = 960.0
+height = 600.0
+
+[[backgrounds]]
+id = "standard"
+file = "backgrounds/standard.toml"
+
+[[cards]]
+id = "home"
+file = "cards/001_home.toml"
+```
+
+A card references a shared background and contains spatial objects:
+
+```toml
+id = "home"
+title = "System overview"
+background = "standard"
+
+[[objects]]
+type = "text"
+id = "title"
+x = 64.0
+y = 56.0
+width = 600.0
+height = 60.0
+text = "Relay Control — Troubleshooting Map"
+size = 34.0
+color = "#164e63"
+
+[[objects]]
+type = "button"
+id = "relay-hotspot"
+x = 630.0
+y = 307.0
+width = 180.0
+height = 58.0
+label = "Inspect relay →"
+target = "relay"
+```
+
+See [`examples/demo-stack`](examples/demo-stack) for the complete format.
+
+## Format invariants
+
+- `format_version` is currently `1`.
+- Card, background, and object IDs are stable and unique within their scopes.
+- Files referenced by `stack.toml` must be relative normal paths. Absolute paths and `..` traversal are rejected.
+- Every object must use positive finite dimensions and remain inside the logical canvas.
+- Every background and button target must resolve.
+- Serialization follows the Rust model's stable field order.
+- Saves use a temporary file in the destination directory before replacement.
+
+These constraints make the format safe to inspect and practical for Git, `ripgrep`, backup tools, and future MCP clients.
+
+## Architecture
+
+```text
+src/model.rs    Typed stack, card, background, and object model
+src/storage.rs  TOML loading, validation, deterministic saving, tests
+src/app.rs      Thin egui authoring and presentation canvas
+src/main.rs     GUI launcher and headless validation command
+```
+
+The parser is intentionally independent from the GUI. A future MCP server should call the model and storage layer directly instead of automating mouse input.
+
+## Next useful contributions
+
+1. Define command objects for every authoring mutation.
+2. Add undo/redo over those commands.
+3. Expose the same commands through an MCP server and CLI.
+4. Add card/background creation and reordering.
+5. Add image objects with stack-relative asset paths.
+6. Add render-to-PNG for agent visual verification.
+7. Add a sandboxed event model only after the object and permission models stabilize.
+
+The high-value MCP milestone is an agent creating a third card, placing objects, linking it into the demo, validating the result, and rendering a preview—all without touching UI internals.
+
+## Development
+
+```bash
+cargo fmt --all -- --check
+cargo clippy --all-targets --all-features -- -D warnings
+cargo test
+cargo run -- --validate examples/demo-stack
+```
+
+## License
+
+Licensed under the MIT License.

@@ -1,0 +1,56 @@
+id = "relay"
+title = "Relay detail"
+background = "standard"
+
+[[objects]]
+type = "text"
+id = "title"
+x = 64.0
+y = 56.0
+width = 600.0
+height = 60.0
+text = "Relay K1 — Detail Card"
+size = 34.0
+color = "#164e63"
+
+[[objects]]
+type = "rectangle"
+id = "coil"
+x = 180.0
+y = 220.0
+width = 240.0
+height = 140.0
+fill = "#fef3c7"
+stroke = "#d97706"
+
+[[objects]]
+type = "text"
+id = "coil-label"
+x = 245.0
+y = 265.0
+width = 140.0
+height = 42.0
+text = "24 V coil"
+size = 27.0
+color = "#78350f"
+
+[[objects]]
+type = "text"
+id = "checklist"
+x = 500.0
+y = 205.0
+width = 330.0
+height = 170.0
+text = "1. Verify coil voltage\n2. Listen for contact closure\n3. Measure output continuity"
+size = 22.0
+color = "#334155"
+
+[[objects]]
+type = "button"
+id = "back"
+x = 64.0
+y = 465.0
+width = 180.0
+height = 54.0
+label = "← Overview"
+target = "home"

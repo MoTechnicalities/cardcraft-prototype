@@ -1,0 +1,23 @@
+id = "standard"
+title = "Standard frame"
+
+[[objects]]
+type = "rectangle"
+id = "page-frame"
+x = 20.0
+y = 20.0
+width = 920.0
+height = 560.0
+fill = "#f8fafc"
+stroke = "#0e7490"
+
+[[objects]]
+type = "text"
+id = "footer"
+x = 44.0
+y = 548.0
+width = 500.0
+height = 24.0
+text = "CardCraft stack-as-a-folder prototype"
+size = 15.0
+color = "#475569"

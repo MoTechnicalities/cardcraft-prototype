@@ -1,0 +1,66 @@
+id = "home"
+title = "System overview"
+background = "standard"
+
+[[objects]]
+type = "text"
+id = "title"
+x = 64.0
+y = 56.0
+width = 600.0
+height = 60.0
+text = "Relay Control — Troubleshooting Map"
+size = 34.0
+color = "#164e63"
+
+[[objects]]
+type = "text"
+id = "instructions"
+x = 64.0
+y = 132.0
+width = 700.0
+height = 70.0
+text = "Select Present mode, then follow the hotspot to inspect the relay circuit."
+size = 20.0
+color = "#334155"
+
+[[objects]]
+type = "rectangle"
+id = "controller"
+x = 110.0
+y = 270.0
+width = 220.0
+height = 130.0
+fill = "#dbeafe"
+stroke = "#2563eb"
+
+[[objects]]
+type = "text"
+id = "controller-label"
+x = 155.0
+y = 315.0
+width = 150.0
+height = 38.0
+text = "Controller"
+size = 26.0
+color = "#1e3a8a"
+
+[[objects]]
+type = "rectangle"
+id = "relay-block"
+x = 610.0
+y = 270.0
+width = 220.0
+height = 130.0
+fill = "#cffafe"
+stroke = "#0891b2"
+
+[[objects]]
+type = "button"
+id = "relay-hotspot"
+x = 630.0
+y = 307.0
+width = 180.0
+height = 58.0
+label = "Inspect relay →"
+target = "relay"
