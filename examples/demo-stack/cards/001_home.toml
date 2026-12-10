@@ -20,7 +20,7 @@ x = 64.0
 y = 132.0
 width = 700.0
 height = 70.0
-text = "Select Present mode, then follow the hotspot to inspect the relay circuit."
+text = "Click “Inspect relay” to follow the hotspot. Switch to Author mode to edit objects."
 size = 20.0
 color = "#334155"
 

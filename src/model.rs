@@ -127,6 +127,14 @@ pub struct StackProject {
 }
 
 impl StackProject {
+    pub fn is_blank(&self) -> bool {
+        self.cards.iter().all(|card| card.objects.is_empty())
+            && self
+                .backgrounds
+                .iter()
+                .all(|background| background.objects.is_empty())
+    }
+
     pub fn card(&self, id: &str) -> Option<&Card> {
         self.cards.iter().find(|card| card.id == id)
     }

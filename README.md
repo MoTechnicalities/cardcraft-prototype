@@ -17,6 +17,7 @@ It is a community prototype, not an official ArtCraft application.
 - Parse stack metadata, cards, shared backgrounds, and objects.
 - Render text, rectangles, and link buttons on an `egui` canvas.
 - Switch between **Author** and **Present** modes.
+- Open stacks containing objects in **Present** mode and reserve **Author** mode for blank stacks.
 - Drag card-layer objects and edit their geometry and properties.
 - Add and delete text, rectangle, and button objects.
 - Navigate between cards through button targets.

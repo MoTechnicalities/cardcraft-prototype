@@ -26,13 +26,22 @@ pub struct CardCraftApp {
 impl CardCraftApp {
     pub fn new(project: StackProject) -> Self {
         let current_card = project.manifest.start_card.clone();
+        let mode = if project.is_blank() {
+            Mode::Author
+        } else {
+            Mode::Present
+        };
+        let status = match mode {
+            Mode::Author => "Blank stack: authoring mode".to_owned(),
+            Mode::Present => "Present mode: click a button to follow its link".to_owned(),
+        };
         Self {
             project,
             current_card,
             selected_object: None,
-            mode: Mode::Author,
+            mode,
             dirty: false,
-            status: "Stack loaded".to_owned(),
+            status,
             next_object_number: 1,
         }
     }
@@ -492,4 +501,62 @@ fn parse_color(value: &str, fallback: Color32) -> Color32 {
         return fallback;
     };
     Color32::from_rgb(red, green, blue)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use crate::model::{CanvasSize, Card, CardObject, FileEntry, StackManifest, StackProject};
+
+    use super::{CardCraftApp, Mode};
+
+    #[test]
+    fn nonblank_stack_opens_in_present_mode() {
+        let mut project = project();
+        project.cards[0].objects.push(CardObject::Text {
+            id: "title".to_owned(),
+            x: 10.0,
+            y: 10.0,
+            width: 100.0,
+            height: 40.0,
+            text: "Existing content".to_owned(),
+            size: 20.0,
+            color: "#000000".to_owned(),
+        });
+
+        assert_eq!(CardCraftApp::new(project).mode, Mode::Present);
+    }
+
+    #[test]
+    fn blank_stack_opens_in_author_mode() {
+        assert_eq!(CardCraftApp::new(project()).mode, Mode::Author);
+    }
+
+    fn project() -> StackProject {
+        StackProject {
+            root: PathBuf::from("demo"),
+            manifest: StackManifest {
+                format_version: 1,
+                title: "Demo".to_owned(),
+                start_card: "home".to_owned(),
+                canvas: CanvasSize {
+                    width: 960.0,
+                    height: 600.0,
+                },
+                backgrounds: Vec::new(),
+                cards: vec![FileEntry {
+                    id: "home".to_owned(),
+                    file: "cards/home.toml".to_owned(),
+                }],
+            },
+            backgrounds: Vec::new(),
+            cards: vec![Card {
+                id: "home".to_owned(),
+                title: "Home".to_owned(),
+                background: None,
+                objects: Vec::new(),
+            }],
+        }
+    }
 }
