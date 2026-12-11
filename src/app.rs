@@ -665,6 +665,11 @@ impl CardCraftApp {
             let Some(scene) = self.project.scene(&self.current_card) else {
                 return;
             };
+            let canvas_response = ui.interact(
+                canvas_rect,
+                ui.scope_id().with("card-canvas"),
+                Sense::click(),
+            );
             let mut object_clicked = false;
             for scene_object in scene.objects {
                 let object = scene_object.object;
@@ -740,11 +745,6 @@ impl CardCraftApp {
                     break;
                 }
             }
-            let canvas_response = ui.interact(
-                canvas_rect,
-                ui.scope_id().with("card-canvas"),
-                Sense::click(),
-            );
             if canvas_response.clicked() && !object_clicked {
                 self.selected_objects.clear();
             }

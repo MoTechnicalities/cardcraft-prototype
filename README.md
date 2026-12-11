@@ -17,7 +17,7 @@ The latest public alpha is **`v0.1.0-alpha.2`**. It is an intentionally small,
 experimental vertical slice for contributors and curious testers—not a stable
 application or stack format commitment.
 
-The current development build is **`0.2.0-alpha.1`** and begins the
+The current development build is **`0.2.0-alpha.2`** and begins the
 Craft-aligned editing milestone described below. It has not yet been published
 as a GitHub release.
 
