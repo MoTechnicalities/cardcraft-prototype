@@ -11,6 +11,48 @@ This repository intentionally proves only two things:
 
 It is a community prototype, not an official ArtCraft application.
 
+## Why cards?
+
+Apple's HyperCard introduced many people to a radically approachable idea: a
+computer application could be a collection of visual cards that ordinary users
+could arrange, link, search, and make interactive. A card could be a record, a
+page, a diagram, a form, or a scene. Shared backgrounds provided consistent
+structure, while buttons and scripts turned static information into something
+people could explore and use.
+
+That combination produced much more than electronic index cards. People built
+custom databases, educational lessons, museum exhibits, visual reference works,
+interactive fiction, troubleshooting guides, inventories, simulations, and
+small applications shaped around their own work. The enduring idea was not the
+classic Macintosh appearance; it was giving people control over both their data
+and the interface surrounding it.
+
+CardCraft explores how that idea could work today:
+
+- **Visual knowledge maps** with full-color diagrams and clickable detail areas.
+- **Interactive manuals and field guides** that connect equipment images,
+  procedures, reference material, and troubleshooting paths.
+- **Local records and collections** with purpose-built cards instead of rigid
+  forms imposed by a hosted service.
+- **Guided workflows** for maintenance, training, checklists, and branching
+  decision paths.
+- **Educational stacks and simulations** that invite exploration rather than
+  presenting another linear document.
+- **Interactive stories and exhibits** assembled from scenes, maps, text,
+  images, sound, and links.
+- **Personal and household systems** such as home-system maps, appliance
+  records, project dashboards, and maintenance histories.
+
+The modern opportunity goes further. A future local agent could generate a
+stack from notes, manuals, photographs, or structured data; place objects and
+connect cards through MCP; validate the result; and render every card for human
+review. The finished stack would still be transparent files under the user's
+control, suitable for Git, backups, search, hand editing, and long-term
+ownership.
+
+This prototype is deliberately small, but it is intended as a buildable seed
+for that larger open-source possibility.
+
 ## What works
 
 - Load and validate a stack folder.
