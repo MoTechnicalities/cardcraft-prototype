@@ -1,20 +1,33 @@
 [package]
 name = "cardcraft-prototype"
-version = "0.1.0-alpha.2"
+version = "0.2.0-alpha.1"
 edition = "2024"
 description = "Folder-backed card stack parser and basic egui canvas"
 license = "MIT"
 repository = "https://github.com/MoTechnicalities/cardcraft-prototype"
 
 [dependencies]
-eframe = { version = "0.38.0", default-features = false, features = ["default_fonts", "glow", "x11", "wayland"] }
-epaint_default_fonts = "0.38.0"
+craft = { git = "https://github.com/storytold/craft-libs.git", rev = "670be5d6cc8938d745ace9cb026f0291cd58167e", features = ["menu", "ui-app"] }
+eframe = { version = "0.37.0", default-features = false, features = ["default_fonts", "glow", "x11", "wayland"] }
+epaint_default_fonts = "0.37.0"
 fontdue = "0.9.5"
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png"] }
 serde = { version = "1.0.230", features = ["derive"] }
 thiserror = "2.0.18"
 tiny-skia = "0.12.0"
-toml = "1.2.3"
+toml = "=1.1.8"
 
 [dev-dependencies]
 tempfile = "3.24.0"
+
+[patch.crates-io]
+ecolor = { git = "https://github.com/storytold/egui.git", rev = "c81dc5608eb54a4c3ab3894ac1bc4401a1c1befe" }
+eframe = { git = "https://github.com/storytold/egui.git", rev = "c81dc5608eb54a4c3ab3894ac1bc4401a1c1befe" }
+egui = { git = "https://github.com/storytold/egui.git", rev = "c81dc5608eb54a4c3ab3894ac1bc4401a1c1befe" }
+egui-wgpu = { git = "https://github.com/storytold/egui.git", rev = "c81dc5608eb54a4c3ab3894ac1bc4401a1c1befe" }
+egui-winit = { git = "https://github.com/storytold/egui.git", rev = "c81dc5608eb54a4c3ab3894ac1bc4401a1c1befe" }
+egui_glow = { git = "https://github.com/storytold/egui.git", rev = "c81dc5608eb54a4c3ab3894ac1bc4401a1c1befe" }
+emath = { git = "https://github.com/storytold/egui.git", rev = "c81dc5608eb54a4c3ab3894ac1bc4401a1c1befe" }
+epaint = { git = "https://github.com/storytold/egui.git", rev = "c81dc5608eb54a4c3ab3894ac1bc4401a1c1befe" }
+epaint_default_fonts = { git = "https://github.com/storytold/egui.git", rev = "c81dc5608eb54a4c3ab3894ac1bc4401a1c1befe" }
+winit = { git = "https://github.com/storytold/winit.git", rev = "229c560b19c161fbb3799fe77c727a6c658b94e2" }

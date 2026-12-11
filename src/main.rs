@@ -5,7 +5,10 @@ use std::{
 };
 
 use cardcraft_prototype::{app::CardCraftApp, load_stack, render_card_to_png};
-use eframe::egui;
+use craft::{
+    behavior::placement::Defaults,
+    ui::shell::app::{AppSpec, run as run_app},
+};
 
 #[derive(Debug, Eq, PartialEq)]
 enum Command {
@@ -56,18 +59,13 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 fn run_gui(root: &Path) -> Result<(), Box<dyn std::error::Error>> {
     let project = load_stack(root)?;
     let title = format!("CardCraft — {}", project.manifest.title);
-    let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_title(title)
-            .with_inner_size([1280.0, 800.0])
-            .with_min_inner_size([900.0, 600.0]),
-        ..Default::default()
-    };
-    eframe::run_native(
-        "CardCraft",
-        options,
-        Box::new(move |_creation_context| Ok(Box::new(CardCraftApp::new(project)))),
-    )?;
+    let defaults = Defaults::new([1280.0, 800.0], [900.0, 600.0]);
+    let spec = AppSpec::new(
+        "io.github.MoTechnicalities.CardCraftPrototype",
+        title,
+        defaults,
+    );
+    run_app(spec, move |_context| CardCraftApp::new(project))?;
     Ok(())
 }
 

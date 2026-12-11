@@ -17,6 +17,10 @@ The latest public alpha is **`v0.1.0-alpha.2`**. It is an intentionally small,
 experimental vertical slice for contributors and curious testers—not a stable
 application or stack format commitment.
 
+The current development build is **`0.2.0-alpha.1`** and begins the
+Craft-aligned editing milestone described below. It has not yet been published
+as a GitHub release.
+
 Prebuilt archives for 64-bit Linux, 64-bit Windows, and Apple Silicon macOS are
 available from [GitHub Releases](https://github.com/MoTechnicalities/cardcraft-prototype/releases).
 Each archive contains the executable, this README, the license, the featured
@@ -107,7 +111,11 @@ The original two-card relay troubleshooting stack remains in
 - Render text, rectangles, images, and link buttons on an `egui` canvas.
 - Switch between **Author** and **Present** modes.
 - Open stacks containing objects in **Present** mode and reserve **Author** mode for blank stacks.
-- Drag card-layer objects and edit their geometry and properties.
+- Select one object or Shift-select several card-layer objects.
+- Drag and keyboard-nudge selections, and resize a single object with its corner handle.
+- Undo or redo additions, deletions, inspector changes, moves, and resizes.
+- Group every continuous move or resize gesture into one undo step.
+- Use the Craft Edit menu or keyboard shortcuts for undo, redo, and deletion.
 - Add and delete text, rectangle, and button objects.
 - Navigate between cards through button targets.
 - Save deterministic, human-readable TOML.
@@ -116,7 +124,7 @@ The original two-card relay troubleshooting stack remains in
 - Validate a stack without starting the GUI.
 - Render any card to a deterministic PNG without starting the GUI.
 
-Scripting, MCP, rich text, undo/redo, card creation, and background editing are deliberately outside this prototype.
+Scripting, MCP, rich text, card creation, and background editing are deliberately outside this prototype.
 
 ## Run it
 
@@ -271,23 +279,32 @@ These constraints make the format safe to inspect and practical for Git, `ripgre
 
 ```text
 src/model.rs    Typed stack, card, background, and object model
+src/edit.rs     Typed, reversible CardCraft document edits
 src/storage.rs  TOML loading, validation, deterministic saving, tests
-src/app.rs      Thin egui authoring and presentation canvas
+src/app.rs      Craft-hosted authoring and presentation canvas
 src/render.rs   Deterministic tiny-skia PNG renderer with embedded fonts
 src/main.rs     GUI launcher, validator, and headless render command
 ```
 
-The parser and resolved scene are intentionally independent from either renderer. A
-future MCP server should call the model, storage, and renderer directly instead of
-automating mouse input. Agents can render a changed card, inspect the PNG, and compare
-the result in CI without launching `egui`.
+CardCraft pins an exact `craft-libs` revision and its matching Storytold egui/winit
+forks. The Craft shell installs the shared runtime, `craft-menu` supplies the first
+command menu, and `craft-behavior` supplies gesture-aware edit history. CardCraft
+continues to own its document model, typed edits, validation, and rendering.
+
+The parser and resolved scene are intentionally independent from either renderer.
+A future MCP server should apply the same typed edits used by the UI, then call the
+model, storage, and renderer directly instead of automating mouse input. Agents can
+render a changed card, inspect the PNG, and compare the result in CI without launching
+`egui`.
 
 ## Next useful contributions
 
-1. Define command objects for every authoring mutation.
-2. Add undo/redo over those commands.
-3. Expose the same commands through an MCP server and CLI.
-4. Add card/background creation and reordering.
+1. Extend the Craft command surface with copy, paste, duplicate, ordering, alignment,
+   and grouping.
+2. Move canvas navigation, snapping, guides, and tool gestures onto
+   `craft-ui-canvas`.
+3. Add card/background creation and reordering through typed edits.
+4. Expose the same edits through `craft-mcp-server` and the CLI.
 5. Add a sandboxed event model only after the object and permission models stabilize.
 
 The high-value MCP milestone is an agent creating a third card, placing objects, linking it into the demo, validating the result, and rendering a preview—all without touching UI internals.
