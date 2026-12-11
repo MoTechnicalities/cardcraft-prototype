@@ -5,6 +5,7 @@ use craft::behavior::{
 };
 use craft::{
     menu::{LayoutOptions, MenuBarUi, MenuRole, Row, Target, from_items, layout},
+    theme::ModeChoice,
     ui::{
         contract::Tracked,
         runtime::{
@@ -777,7 +778,7 @@ impl CardCraftApp {
 
 impl ShellApp for CardCraftApp {
     fn frame_input(&mut self) -> FrameInput {
-        FrameInput::new(RootEnv::new())
+        FrameInput::new(RootEnv::new().mode(ModeChoice::Dark))
     }
 
     fn ui(&mut self, ui: &mut egui::Ui) {
@@ -1027,7 +1028,9 @@ fn parse_color(value: &str, fallback: Color32) -> Color32 {
 mod tests {
     use std::path::PathBuf;
 
-    use craft::behavior::edit_history::Step as HistoryStep;
+    use craft::{
+        behavior::edit_history::Step as HistoryStep, theme::ModeChoice, ui::shell::app::ShellApp,
+    };
     use eframe::egui::Vec2;
 
     use crate::model::{CanvasSize, Card, CardObject, FileEntry, StackManifest, StackProject};
@@ -1054,6 +1057,13 @@ mod tests {
     #[test]
     fn blank_stack_opens_in_author_mode() {
         assert_eq!(CardCraftApp::new(project()).mode, Mode::Author);
+    }
+
+    #[test]
+    fn craft_theme_matches_the_dark_application_chrome() {
+        let mut app = CardCraftApp::new(project());
+
+        assert_eq!(app.frame_input().root.mode, ModeChoice::Dark);
     }
 
     #[test]
