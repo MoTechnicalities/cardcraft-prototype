@@ -80,20 +80,53 @@ pub enum CardObject {
         label: String,
         target: String,
     },
+    Image {
+        id: String,
+        x: f32,
+        y: f32,
+        width: f32,
+        height: f32,
+        asset: String,
+        #[serde(default)]
+        fit: ImageFit,
+    },
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ImageFit {
+    Contain,
+    #[default]
+    Cover,
+    Stretch,
+}
+
+impl ImageFit {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Contain => "contain",
+            Self::Cover => "cover",
+            Self::Stretch => "stretch",
+        }
+    }
 }
 
 impl CardObject {
     pub fn id(&self) -> &str {
         match self {
-            Self::Text { id, .. } | Self::Rectangle { id, .. } | Self::Button { id, .. } => id,
+            Self::Text { id, .. }
+            | Self::Rectangle { id, .. }
+            | Self::Button { id, .. }
+            | Self::Image { id, .. } => id,
         }
     }
 
     pub fn position(&self) -> (f32, f32) {
         match self {
-            Self::Text { x, y, .. } | Self::Rectangle { x, y, .. } | Self::Button { x, y, .. } => {
-                (*x, *y)
-            }
+            Self::Text { x, y, .. }
+            | Self::Rectangle { x, y, .. }
+            | Self::Button { x, y, .. }
+            | Self::Image { x, y, .. } => (*x, *y),
         }
     }
 
@@ -101,7 +134,8 @@ impl CardObject {
         match self {
             Self::Text { width, height, .. }
             | Self::Rectangle { width, height, .. }
-            | Self::Button { width, height, .. } => (*width, *height),
+            | Self::Button { width, height, .. }
+            | Self::Image { width, height, .. } => (*width, *height),
         }
     }
 
@@ -110,7 +144,10 @@ impl CardObject {
         let max_x = (canvas.width - width).max(0.0);
         let max_y = (canvas.height - height).max(0.0);
         match self {
-            Self::Text { x, y, .. } | Self::Rectangle { x, y, .. } | Self::Button { x, y, .. } => {
+            Self::Text { x, y, .. }
+            | Self::Rectangle { x, y, .. }
+            | Self::Button { x, y, .. }
+            | Self::Image { x, y, .. } => {
                 *x = (*x + dx).clamp(0.0, max_x);
                 *y = (*y + dy).clamp(0.0, max_y);
             }
@@ -140,6 +177,7 @@ pub struct SceneObject {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct CardScene {
+    pub root: PathBuf,
     pub card_id: String,
     pub title: String,
     pub canvas: CanvasSize,
@@ -191,6 +229,7 @@ impl StackProject {
             object,
         }));
         Some(CardScene {
+            root: self.root.clone(),
             card_id: card.id.clone(),
             title: card.title.clone(),
             canvas: self.manifest.canvas,

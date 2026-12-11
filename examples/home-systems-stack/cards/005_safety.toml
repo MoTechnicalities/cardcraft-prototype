@@ -1,0 +1,77 @@
+id = "safety"
+title = "Safety and response"
+background = "guide-shell"
+
+[[objects]]
+type = "text"
+id = "title"
+x = 50.0
+y = 104.0
+width = 560.0
+height = 60.0
+text = "Safety is a shared map"
+size = 38.0
+color = "#16324f"
+
+[[objects]]
+type = "text"
+id = "summary"
+x = 52.0
+y = 176.0
+width = 540.0
+height = 110.0
+text = "A clear household stack can make alarms, exits,\nshutoffs, meeting points, and response steps understandable\nto family, guests, caregivers, and first responders."
+size = 20.0
+color = "#43546a"
+
+[[objects]]
+type = "rectangle"
+id = "alarm-map"
+x = 52.0
+y = 316.0
+width = 520.0
+height = 142.0
+fill = "#fde7df"
+stroke = "#dc6848"
+
+[[objects]]
+type = "text"
+id = "alarm-map-text"
+x = 76.0
+y = 338.0
+width = 472.0
+height = 104.0
+text = "ALARM MAP\nSmoke: every level and sleeping area\nCarbon monoxide: near bedrooms and fuel equipment\nTest: monthly  |  Replace: follow device date"
+size = 19.0
+color = "#7d3523"
+
+[[objects]]
+type = "rectangle"
+id = "response"
+x = 52.0
+y = 484.0
+width = 520.0
+height = 144.0
+fill = "#ffffff"
+stroke = "#b8c5cf"
+
+[[objects]]
+type = "text"
+id = "response-text"
+x = 76.0
+y = 506.0
+width = 472.0
+height = 106.0
+text = "MAKE THE FIRST MINUTE OBVIOUS\n- Leave before investigating smoke or gas\n- Call emergency services from a safe place\n- Use shutoffs only when conditions are safe"
+size = 19.0
+color = "#26384d"
+
+[[objects]]
+type = "image"
+id = "safety-visual"
+x = 626.0
+y = 102.0
+width = 524.0
+height = 526.0
+asset = "assets/home-systems.png"
+fit = "cover"

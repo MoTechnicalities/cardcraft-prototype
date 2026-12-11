@@ -1,0 +1,114 @@
+id = "guide-shell"
+title = "Home Systems navigation shell"
+
+[[objects]]
+type = "rectangle"
+id = "page"
+x = 0.0
+y = 0.0
+width = 1200.0
+height = 760.0
+fill = "#f7f4ed"
+stroke = "#f7f4ed"
+
+[[objects]]
+type = "rectangle"
+id = "header"
+x = 0.0
+y = 0.0
+width = 1200.0
+height = 72.0
+fill = "#16324f"
+stroke = "#16324f"
+
+[[objects]]
+type = "text"
+id = "brand"
+x = 36.0
+y = 19.0
+width = 360.0
+height = 40.0
+text = "HOME SYSTEMS GUIDE"
+size = 25.0
+color = "#ffffff"
+
+[[objects]]
+type = "text"
+id = "promise"
+x = 820.0
+y = 24.0
+width = 340.0
+height = 30.0
+text = "Local knowledge for the place you live"
+size = 17.0
+color = "#c9e6e3"
+
+[[objects]]
+type = "rectangle"
+id = "navigation-rail"
+x = 0.0
+y = 674.0
+width = 1200.0
+height = 86.0
+fill = "#e7e2d7"
+stroke = "#d5cdbc"
+
+[[objects]]
+type = "button"
+id = "nav-overview"
+x = 40.0
+y = 694.0
+width = 155.0
+height = 48.0
+label = "Overview"
+target = "overview"
+
+[[objects]]
+type = "button"
+id = "nav-climate"
+x = 232.0
+y = 694.0
+width = 155.0
+height = 48.0
+label = "Climate"
+target = "climate"
+
+[[objects]]
+type = "button"
+id = "nav-water"
+x = 424.0
+y = 694.0
+width = 155.0
+height = 48.0
+label = "Water"
+target = "water"
+
+[[objects]]
+type = "button"
+id = "nav-power"
+x = 616.0
+y = 694.0
+width = 155.0
+height = 48.0
+label = "Power"
+target = "power"
+
+[[objects]]
+type = "button"
+id = "nav-safety"
+x = 808.0
+y = 694.0
+width = 155.0
+height = 48.0
+label = "Safety"
+target = "safety"
+
+[[objects]]
+type = "button"
+id = "nav-care"
+x = 1000.0
+y = 694.0
+width = 155.0
+height = 48.0
+label = "Care plan"
+target = "care"

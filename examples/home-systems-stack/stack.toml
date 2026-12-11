@@ -1,0 +1,35 @@
+format_version = 1
+title = "Home Systems Guide"
+start_card = "overview"
+
+[canvas]
+width = 1200.0
+height = 760.0
+
+[[backgrounds]]
+id = "guide-shell"
+file = "backgrounds/guide-shell.toml"
+
+[[cards]]
+id = "overview"
+file = "cards/001_overview.toml"
+
+[[cards]]
+id = "climate"
+file = "cards/002_climate.toml"
+
+[[cards]]
+id = "water"
+file = "cards/003_water.toml"
+
+[[cards]]
+id = "power"
+file = "cards/004_power.toml"
+
+[[cards]]
+id = "safety"
+file = "cards/005_safety.toml"
+
+[[cards]]
+id = "care"
+file = "cards/006_care.toml"

@@ -19,7 +19,8 @@ rm -rf -- "$staging"
 mkdir -p "$staging" dist
 cp "target/${target}/release/${binary}" "$staging/"
 cp README.md RELEASE_NOTES.md LICENSE-MIT "$staging/"
-cp -R examples/demo-stack "$staging/demo-stack"
+cp -R examples/home-systems-stack "$staging/home-systems-stack"
+cp -R examples/demo-stack "$staging/relay-demo-stack"
 
 if [[ "$archive_extension" == "zip" ]]; then
     powershell.exe -NoProfile -Command \

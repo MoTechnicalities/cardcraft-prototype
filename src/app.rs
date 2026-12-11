@@ -1,9 +1,12 @@
+use std::{collections::HashMap, path::PathBuf};
+
 use eframe::egui::{
-    self, Align2, Color32, CornerRadius, FontId, Pos2, Rect, Sense, Stroke, StrokeKind, Vec2,
+    self, Align2, Color32, CornerRadius, FontId, Pos2, Rect, Sense, Stroke, StrokeKind,
+    TextureHandle, Vec2,
 };
 
 use crate::{
-    model::{CardObject, SceneLayer, StackProject},
+    model::{CardObject, ImageFit, SceneLayer, StackProject},
     storage::save_stack,
 };
 
@@ -21,6 +24,7 @@ pub struct CardCraftApp {
     dirty: bool,
     status: String,
     next_object_number: u32,
+    image_textures: HashMap<PathBuf, TextureHandle>,
 }
 
 impl CardCraftApp {
@@ -43,6 +47,7 @@ impl CardCraftApp {
             dirty: false,
             status,
             next_object_number: 1,
+            image_textures: HashMap::new(),
         }
     }
 
@@ -272,6 +277,25 @@ impl CardCraftApp {
                                 }
                             });
                     }
+                    CardObject::Image { asset, fit, .. } => {
+                        ui.label("Stack-relative asset");
+                        if ui.text_edit_singleline(asset).changed() {
+                            self.image_textures.clear();
+                            self.dirty = true;
+                        }
+                        egui::ComboBox::from_label("Fit")
+                            .selected_text(fit.as_str())
+                            .show_ui(ui, |ui| {
+                                self.dirty |= ui
+                                    .selectable_value(fit, ImageFit::Contain, "contain")
+                                    .changed();
+                                self.dirty |=
+                                    ui.selectable_value(fit, ImageFit::Cover, "cover").changed();
+                                self.dirty |= ui
+                                    .selectable_value(fit, ImageFit::Stretch, "stretch")
+                                    .changed();
+                            });
+                    }
                 }
             });
     }
@@ -319,7 +343,12 @@ impl CardCraftApp {
             for scene_object in scene.objects {
                 let object = scene_object.object;
                 let editable = self.mode == Mode::Author && scene_object.layer == SceneLayer::Card;
-                let response = paint_object(ui, &object, origin, scale, editable);
+                let texture = if let CardObject::Image { asset, .. } = &object {
+                    self.image_texture(ui.ctx(), asset)
+                } else {
+                    None
+                };
+                let response = paint_object(ui, &object, origin, scale, editable, texture.as_ref());
                 let object_id = object.id().to_owned();
 
                 if editable {
@@ -356,6 +385,29 @@ impl CardCraftApp {
             }
         });
     }
+
+    fn image_texture(&mut self, context: &egui::Context, asset: &str) -> Option<TextureHandle> {
+        let path = self.project.root.join(asset);
+        if let Some(texture) = self.image_textures.get(&path) {
+            return Some(texture.clone());
+        }
+        let decoded = match image::open(&path) {
+            Ok(decoded) => decoded.to_rgba8(),
+            Err(error) => {
+                self.status = format!("Image load failed for {asset}: {error}");
+                return None;
+            }
+        };
+        let size = [decoded.width() as usize, decoded.height() as usize];
+        let color_image = egui::ColorImage::from_rgba_unmultiplied(size, decoded.as_raw());
+        let texture = context.load_texture(
+            path.display().to_string(),
+            color_image,
+            egui::TextureOptions::LINEAR,
+        );
+        self.image_textures.insert(path, texture.clone());
+        Some(texture)
+    }
 }
 
 impl eframe::App for CardCraftApp {
@@ -373,6 +425,7 @@ fn paint_object(
     origin: Pos2,
     scale: f32,
     interactive: bool,
+    texture: Option<&TextureHandle>,
 ) -> egui::Response {
     let rect = object_rect(object, origin, scale);
     let sense = if interactive || matches!(object, CardObject::Button { .. }) {
@@ -422,8 +475,64 @@ fn paint_object(
                 Color32::WHITE,
             );
         }
+        CardObject::Image { fit, .. } => {
+            if let Some(texture) = texture {
+                let (image_rect, uv) = image_layout(rect, texture.resolution_vec2(), *fit);
+                ui.painter()
+                    .image(texture.id(), image_rect, uv, Color32::WHITE);
+            } else {
+                ui.painter().rect_filled(
+                    rect,
+                    CornerRadius::same(6),
+                    Color32::from_rgb(254, 226, 226),
+                );
+                ui.painter().text(
+                    rect.center(),
+                    Align2::CENTER_CENTER,
+                    "Image unavailable",
+                    FontId::proportional(16.0 * scale),
+                    Color32::from_rgb(153, 27, 27),
+                );
+            }
+        }
     }
     response
+}
+
+fn image_layout(rect: Rect, source_size: Vec2, fit: ImageFit) -> (Rect, Rect) {
+    let full_uv = Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0));
+    if source_size.x <= 0.0 || source_size.y <= 0.0 || fit == ImageFit::Stretch {
+        return (rect, full_uv);
+    }
+    let source_aspect = source_size.x / source_size.y;
+    let destination_aspect = rect.width() / rect.height();
+    match fit {
+        ImageFit::Contain => {
+            let size = if source_aspect > destination_aspect {
+                Vec2::new(rect.width(), rect.width() / source_aspect)
+            } else {
+                Vec2::new(rect.height() * source_aspect, rect.height())
+            };
+            (Rect::from_center_size(rect.center(), size), full_uv)
+        }
+        ImageFit::Cover if source_aspect > destination_aspect => {
+            let visible = destination_aspect / source_aspect;
+            let margin = (1.0 - visible) / 2.0;
+            (
+                rect,
+                Rect::from_min_max(Pos2::new(margin, 0.0), Pos2::new(1.0 - margin, 1.0)),
+            )
+        }
+        ImageFit::Cover => {
+            let visible = source_aspect / destination_aspect;
+            let margin = (1.0 - visible) / 2.0;
+            (
+                rect,
+                Rect::from_min_max(Pos2::new(0.0, margin), Pos2::new(1.0, 1.0 - margin)),
+            )
+        }
+        ImageFit::Stretch => (rect, full_uv),
+    }
 }
 
 fn object_rect(object: &CardObject, origin: Pos2, scale: f32) -> Rect {
@@ -453,6 +562,13 @@ fn edit_common_geometry(ui: &mut egui::Ui, object: &mut CardObject) -> bool {
             ..
         }
         | CardObject::Button {
+            x,
+            y,
+            width,
+            height,
+            ..
+        }
+        | CardObject::Image {
             x,
             y,
             width,

@@ -1,0 +1,98 @@
+id = "care"
+title = "Care plan"
+background = "guide-shell"
+
+[[objects]]
+type = "text"
+id = "title"
+x = 50.0
+y = 104.0
+width = 1080.0
+height = 60.0
+text = "A home care plan that stays useful"
+size = 36.0
+color = "#16324f"
+
+[[objects]]
+type = "text"
+id = "summary"
+x = 52.0
+y = 176.0
+width = 1080.0
+height = 80.0
+text = "Cards can connect recurring work to the exact system, instructions, records, and parts involved.\nThe result is more understandable than a reminder list and more personal than a vendor portal."
+size = 20.0
+color = "#43546a"
+
+[[objects]]
+type = "rectangle"
+id = "monthly"
+x = 52.0
+y = 294.0
+width = 334.0
+height = 274.0
+fill = "#ffffff"
+stroke = "#b8c5cf"
+
+[[objects]]
+type = "text"
+id = "monthly-text"
+x = 76.0
+y = 318.0
+width = 286.0
+height = 226.0
+text = "MONTHLY\n\n- Test safety alarms\n- Check for active leaks\n- Review unusual energy use\n- Confirm emergency access\n- Capture new observations"
+size = 19.0
+color = "#26384d"
+
+[[objects]]
+type = "rectangle"
+id = "seasonal"
+x = 432.0
+y = 294.0
+width = 334.0
+height = 274.0
+fill = "#e9f2f8"
+stroke = "#4b82a6"
+
+[[objects]]
+type = "text"
+id = "seasonal-text"
+x = 456.0
+y = 318.0
+width = 286.0
+height = 226.0
+text = "SEASONAL\n\n- Service climate equipment\n- Clean drains and gutters\n- Exercise water shutoffs\n- Inspect exterior seals\n- Update photos and diagrams"
+size = 19.0
+color = "#285978"
+
+[[objects]]
+type = "rectangle"
+id = "annual"
+x = 812.0
+y = 294.0
+width = 336.0
+height = 274.0
+fill = "#fff1cc"
+stroke = "#d69113"
+
+[[objects]]
+type = "text"
+id = "annual-text"
+x = 836.0
+y = 318.0
+width = 288.0
+height = 226.0
+text = "ANNUAL\n\n- Review insurance records\n- Verify panel schedules\n- Replace dated supplies\n- Export a stack backup\n- Plan the next improvement"
+size = 19.0
+color = "#744b08"
+
+[[objects]]
+type = "button"
+id = "return-overview"
+x = 420.0
+y = 600.0
+width = 360.0
+height = 52.0
+label = "Return to the home overview"
+target = "overview"

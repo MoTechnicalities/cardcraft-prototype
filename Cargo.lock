@@ -224,11 +224,12 @@ dependencies = [
 
 [[package]]
 name = "cardcraft-prototype"
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.2"
 dependencies = [
  "eframe",
  "epaint_default_fonts",
  "fontdue",
+ "image",
  "serde",
  "tempfile",
  "thiserror 2.0.21",
@@ -979,6 +980,8 @@ dependencies = [
  "num-traits",
  "png",
  "tiff",
+ "zune-core",
+ "zune-jpeg",
 ]
 
 [[package]]

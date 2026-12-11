@@ -163,6 +163,7 @@ pub fn validate_stack(project: &StackProject) -> Result<(), StackError> {
             &format!("card '{}'", card.id),
             &card.objects,
             &card_ids,
+            &project.root,
             project.manifest.canvas,
             &mut errors,
         );
@@ -176,6 +177,7 @@ pub fn validate_stack(project: &StackProject) -> Result<(), StackError> {
             &format!("background '{}'", background.id),
             &background.objects,
             &card_ids,
+            &project.root,
             project.manifest.canvas,
             &mut errors,
         );
@@ -237,6 +239,7 @@ fn validate_objects(
     owner: &str,
     objects: &[CardObject],
     card_ids: &HashSet<&str>,
+    root: &Path,
     canvas: crate::model::CanvasSize,
     errors: &mut Vec<String>,
 ) {
@@ -272,6 +275,61 @@ fn validate_objects(
                 object.id()
             ));
         }
+
+        if let CardObject::Image { asset, .. } = object {
+            validate_image_asset(owner, object.id(), root, asset, errors);
+        }
+    }
+}
+
+fn validate_image_asset(
+    owner: &str,
+    object_id: &str,
+    root: &Path,
+    asset: &str,
+    errors: &mut Vec<String>,
+) {
+    let relative = Path::new(asset);
+    if !is_safe_relative_path(relative) {
+        errors.push(format!(
+            "{owner} image '{object_id}' has unsafe asset path '{asset}'"
+        ));
+        return;
+    }
+    let path = root.join(relative);
+    let canonical_root = match fs::canonicalize(root) {
+        Ok(path) => path,
+        Err(error) => {
+            errors.push(format!(
+                "{owner} image '{object_id}' could not resolve stack root '{}': {error}",
+                root.display()
+            ));
+            return;
+        }
+    };
+    let canonical_asset = match fs::canonicalize(&path) {
+        Ok(path) => path,
+        Err(error) => {
+            errors.push(format!(
+                "{owner} image '{object_id}' could not read asset '{asset}': {error}"
+            ));
+            return;
+        }
+    };
+    if !canonical_asset.starts_with(&canonical_root) {
+        errors.push(format!(
+            "{owner} image '{object_id}' asset '{asset}' resolves outside the stack"
+        ));
+        return;
+    }
+    if let Err(error) = image::ImageReader::open(&canonical_asset)
+        .and_then(image::ImageReader::with_guessed_format)
+        .map_err(image::ImageError::IoError)
+        .and_then(image::ImageReader::decode)
+    {
+        errors.push(format!(
+            "{owner} image '{object_id}' asset '{asset}' is not a supported PNG or JPEG: {error}"
+        ));
     }
 }
 
@@ -446,6 +504,64 @@ background = "standard"
         assert!(
             matches!(error, StackError::Validation(message) if message.contains("unsafe file path"))
         );
+    }
+
+    #[test]
+    fn unsafe_image_asset_is_rejected() {
+        let directory = fixture();
+        let home_path = directory.path().join("cards/home.toml");
+        fs::write(
+            home_path,
+            format!(
+                "{HOME}\n{}",
+                r#"
+[[objects]]
+type = "image"
+id = "unsafe-image"
+x = 40.0
+y = 40.0
+width = 200.0
+height = 120.0
+asset = "../outside.png"
+"#
+            ),
+        )
+        .expect("fixture should update");
+
+        let error = load_stack(directory.path()).expect_err("unsafe image path should fail");
+        assert!(
+            matches!(error, StackError::Validation(message) if message.contains("unsafe asset path"))
+        );
+    }
+
+    #[test]
+    fn valid_png_asset_loads() {
+        let directory = fixture();
+        fs::create_dir_all(directory.path().join("assets")).expect("assets should exist");
+        image::RgbaImage::from_pixel(2, 2, image::Rgba([20, 120, 200, 255]))
+            .save(directory.path().join("assets/sample.png"))
+            .expect("image should write");
+        let home_path = directory.path().join("cards/home.toml");
+        fs::write(
+            home_path,
+            format!(
+                "{HOME}\n{}",
+                r#"
+[[objects]]
+type = "image"
+id = "sample-image"
+x = 40.0
+y = 40.0
+width = 200.0
+height = 120.0
+asset = "assets/sample.png"
+fit = "contain"
+"#
+            ),
+        )
+        .expect("fixture should update");
+
+        load_stack(directory.path()).expect("valid PNG asset should load");
     }
 
     fn fixture() -> tempfile::TempDir {

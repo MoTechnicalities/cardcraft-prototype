@@ -1,0 +1,96 @@
+id = "overview"
+title = "Home overview"
+background = "guide-shell"
+
+[[objects]]
+type = "text"
+id = "headline"
+x = 50.0
+y = 108.0
+width = 470.0
+height = 108.0
+text = "Know your home.\nAct with confidence."
+size = 39.0
+color = "#16324f"
+
+[[objects]]
+type = "text"
+id = "introduction"
+x = 52.0
+y = 232.0
+width = 455.0
+height = 106.0
+text = "A visual guide to the systems that keep your home\ncomfortable and safe. Explore each system, record what\nmatters, and keep essential steps close."
+size = 17.0
+color = "#43546a"
+
+[[objects]]
+type = "button"
+id = "open-climate"
+x = 52.0
+y = 372.0
+width = 210.0
+height = 58.0
+label = "Explore climate"
+target = "climate"
+
+[[objects]]
+type = "button"
+id = "open-water"
+x = 288.0
+y = 372.0
+width = 210.0
+height = 58.0
+label = "Find shutoffs"
+target = "water"
+
+[[objects]]
+type = "button"
+id = "open-power"
+x = 52.0
+y = 450.0
+width = 210.0
+height = 58.0
+label = "Map power"
+target = "power"
+
+[[objects]]
+type = "button"
+id = "open-safety"
+x = 288.0
+y = 450.0
+width = 210.0
+height = 58.0
+label = "Review safety"
+target = "safety"
+
+[[objects]]
+type = "rectangle"
+id = "local-first"
+x = 52.0
+y = 545.0
+width = 446.0
+height = 82.0
+fill = "#dcefed"
+stroke = "#2a8c88"
+
+[[objects]]
+type = "text"
+id = "local-first-text"
+x = 72.0
+y = 562.0
+width = 410.0
+height = 54.0
+text = "Your diagrams. Your records. Your files.\nUseful with or without a cloud connection."
+size = 18.0
+color = "#1f5f5c"
+
+[[objects]]
+type = "image"
+id = "home-cutaway"
+x = 548.0
+y = 96.0
+width = 612.0
+height = 530.0
+asset = "assets/home-systems.png"
+fit = "contain"

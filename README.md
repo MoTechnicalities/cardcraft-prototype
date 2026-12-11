@@ -13,16 +13,17 @@ It is a community prototype, not an official ArtCraft application.
 
 ## Alpha release
 
-The first public alpha is **`v0.1.0-alpha.1`**. It is an intentionally small,
+The latest public alpha is **`v0.1.0-alpha.2`**. It is an intentionally small,
 experimental vertical slice for contributors and curious testers—not a stable
 application or stack format commitment.
 
 Prebuilt archives for 64-bit Linux, 64-bit Windows, and Apple Silicon macOS are
 available from [GitHub Releases](https://github.com/MoTechnicalities/cardcraft-prototype/releases).
-Each archive contains the executable, this README, the license, and the relay
-demo stack. Extract the archive and run `cardcraft-prototype` (or
-`cardcraft-prototype.exe` on Windows). The executable finds the bundled demo
-stack beside itself, even when launched from another working directory.
+Each archive contains the executable, this README, the license, the featured
+Home Systems Guide, and the smaller relay troubleshooting stack. Extract the
+archive and run `cardcraft-prototype` (or `cardcraft-prototype.exe` on Windows).
+The executable finds the featured stack beside itself, even when launched from
+another working directory.
 
 The binaries are not code-signed. Windows SmartScreen or macOS Gatekeeper may
 therefore ask for confirmation. Linux users need a graphical desktop with
@@ -75,11 +76,35 @@ ownership.
 This prototype is deliberately small, but it is intended as a buildable seed
 for that larger open-source possibility.
 
+## Featured application: Home Systems Guide
+
+The packaged default is a six-card household guide designed to feel like a
+small, useful application rather than a format demonstration. It combines
+shared navigation, original full-color artwork, visual system summaries,
+emergency guidance, maintenance planning, and links between:
+
+- the whole-home overview;
+- climate and comfort;
+- water and shutoffs;
+- electrical power and energy;
+- household safety; and
+- a recurring care plan.
+
+![Home Systems Guide overview](examples/rendered/home-systems-overview.png)
+
+The content is illustrative rather than a substitute for professional or
+emergency guidance. Its purpose is to show how a family, technician, educator,
+or local agent could shape a stack around a real place and progressively add
+records, diagrams, procedures, live data, and approved actions.
+
+The original two-card relay troubleshooting stack remains in
+[`examples/demo-stack`](examples/demo-stack) as a compact technical example.
+
 ## What works
 
 - Load and validate a stack folder.
 - Parse stack metadata, cards, shared backgrounds, and objects.
-- Render text, rectangles, and link buttons on an `egui` canvas.
+- Render text, rectangles, images, and link buttons on an `egui` canvas.
 - Switch between **Author** and **Present** modes.
 - Open stacks containing objects in **Present** mode and reserve **Author** mode for blank stacks.
 - Drag card-layer objects and edit their geometry and properties.
@@ -87,14 +112,15 @@ for that larger open-source possibility.
 - Navigate between cards through button targets.
 - Save deterministic, human-readable TOML.
 - Reject duplicate IDs, unsafe paths, invalid geometry, missing backgrounds, and broken card links.
+- Validate stack-relative PNG and JPEG assets without permitting path traversal.
 - Validate a stack without starting the GUI.
 - Render any card to a deterministic PNG without starting the GUI.
 
-Scripting, MCP, images, rich text, undo/redo, card creation, and background editing are deliberately outside this first prototype.
+Scripting, MCP, rich text, undo/redo, card creation, and background editing are deliberately outside this prototype.
 
 ## Run it
 
-The default command opens the included two-card relay troubleshooting stack:
+The default command opens the included Home Systems Guide:
 
 ```bash
 cargo run
@@ -109,13 +135,13 @@ cargo run -- /path/to/my-stack
 Validate without opening a window:
 
 ```bash
-cargo run -- --validate examples/demo-stack
+cargo run -- --validate examples/home-systems-stack
 ```
 
 Render a card to PNG without opening a window:
 
 ```bash
-cargo run -- --render examples/demo-stack --card home --output home.png
+cargo run -- --render examples/home-systems-stack --card overview --output home.png
 ```
 
 The renderer uses the same resolved scene as the interactive canvas: shared-background
@@ -124,7 +150,7 @@ with an embedded Hack fallback for symbols, so text rendering does not depend on
 installed on the workstation or CI runner. The logical canvas size is currently used
 as the PNG pixel size.
 
-![Headless render of the demo home card](examples/rendered/home.png)
+![Headless render of the relay demo home card](examples/rendered/home.png)
 
 ## Stack-as-a-folder format
 
@@ -187,6 +213,24 @@ label = "Inspect relay →"
 target = "relay"
 ```
 
+Images use stack-relative asset paths and an explicit fit mode:
+
+```toml
+[[objects]]
+type = "image"
+id = "home-cutaway"
+x = 548.0
+y = 96.0
+width = 612.0
+height = 530.0
+asset = "assets/home-systems.png"
+fit = "contain"
+```
+
+Supported fit modes are `contain`, `cover`, and `stretch`. Asset paths receive
+the same traversal protection as card and background files, and must resolve
+inside the stack directory to a decodable PNG or JPEG.
+
 See [`examples/demo-stack`](examples/demo-stack) for the complete format.
 
 ## Format invariants
@@ -196,6 +240,7 @@ See [`examples/demo-stack`](examples/demo-stack) for the complete format.
 - Files referenced by `stack.toml` must be relative normal paths. Absolute paths and `..` traversal are rejected.
 - Every object must use positive finite dimensions and remain inside the logical canvas.
 - Every background and button target must resolve.
+- Every image must use a safe stack-relative path and decode as PNG or JPEG.
 - Serialization follows the Rust model's stable field order.
 - Saves use a temporary file in the destination directory before replacement.
 
@@ -222,8 +267,7 @@ the result in CI without launching `egui`.
 2. Add undo/redo over those commands.
 3. Expose the same commands through an MCP server and CLI.
 4. Add card/background creation and reordering.
-5. Add image objects with stack-relative asset paths.
-6. Add a sandboxed event model only after the object and permission models stabilize.
+5. Add a sandboxed event model only after the object and permission models stabilize.
 
 The high-value MCP milestone is an agent creating a third card, placing objects, linking it into the demo, validating the result, and rendering a preview—all without touching UI internals.
 
@@ -234,7 +278,8 @@ cargo fmt --all -- --check
 cargo clippy --all-targets --all-features -- -D warnings
 cargo test
 cargo run -- --validate examples/demo-stack
-cargo run -- --render examples/demo-stack --card home --output target/demo-home.png
+cargo run -- --validate examples/home-systems-stack
+cargo run -- --render examples/home-systems-stack --card overview --output target/home-systems-overview.png
 ```
 
 ## License

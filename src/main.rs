@@ -152,12 +152,12 @@ fn default_stack_path() -> PathBuf {
     if let Ok(executable) = env::current_exe()
         && let Some(directory) = executable.parent()
     {
-        let bundled_demo = directory.join("demo-stack");
-        if bundled_demo.join("stack.toml").is_file() {
-            return bundled_demo;
+        let bundled_guide = directory.join("home-systems-stack");
+        if bundled_guide.join("stack.toml").is_file() {
+            return bundled_guide;
         }
     }
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples/demo-stack")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples/home-systems-stack")
 }
 
 fn print_help() {

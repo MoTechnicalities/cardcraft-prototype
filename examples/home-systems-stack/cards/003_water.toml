@@ -1,0 +1,77 @@
+id = "water"
+title = "Water and shutoffs"
+background = "guide-shell"
+
+[[objects]]
+type = "text"
+id = "title"
+x = 50.0
+y = 104.0
+width = 560.0
+height = 60.0
+text = "Water: know where to stop it"
+size = 36.0
+color = "#16324f"
+
+[[objects]]
+type = "text"
+id = "summary"
+x = 52.0
+y = 176.0
+width = 550.0
+height = 106.0
+text = "A useful home deck can put the main shutoff, fixture\nvalves, supply routes, and emergency steps in one visual\nplace—before a leak turns into a frantic search."
+size = 21.0
+color = "#43546a"
+
+[[objects]]
+type = "rectangle"
+id = "main-shutoff"
+x = 52.0
+y = 310.0
+width = 520.0
+height = 132.0
+fill = "#d9f1ef"
+stroke = "#168783"
+
+[[objects]]
+type = "text"
+id = "main-shutoff-text"
+x = 76.0
+y = 330.0
+width = 472.0
+height = 96.0
+text = "MAIN WATER SHUTOFF\nLocation: utility room, street-facing wall\nTool: quarter-turn handle\nVerify: label and exercise twice each year"
+size = 19.0
+color = "#155e5b"
+
+[[objects]]
+type = "rectangle"
+id = "leak-plan"
+x = 52.0
+y = 466.0
+width = 520.0
+height = 162.0
+fill = "#ffffff"
+stroke = "#b8c5cf"
+
+[[objects]]
+type = "text"
+id = "leak-plan-text"
+x = 76.0
+y = 486.0
+width = 472.0
+height = 126.0
+text = "IF WATER IS ESCAPING\n1. Keep clear of electrical hazards\n2. Close the nearest safe valve\n3. Shut off the main if needed\n4. Document the source and damage"
+size = 19.0
+color = "#26384d"
+
+[[objects]]
+type = "image"
+id = "water-visual"
+x = 626.0
+y = 102.0
+width = 524.0
+height = 526.0
+asset = "assets/home-systems.png"
+fit = "cover"

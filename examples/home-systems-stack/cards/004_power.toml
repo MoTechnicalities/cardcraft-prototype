@@ -1,0 +1,98 @@
+id = "power"
+title = "Power and energy"
+background = "guide-shell"
+
+[[objects]]
+type = "image"
+id = "power-visual"
+x = 48.0
+y = 102.0
+width = 470.0
+height = 526.0
+asset = "assets/home-systems.png"
+fit = "cover"
+
+[[objects]]
+type = "text"
+id = "title"
+x = 560.0
+y = 104.0
+width = 560.0
+height = 60.0
+text = "Power & energy"
+size = 38.0
+color = "#16324f"
+
+[[objects]]
+type = "text"
+id = "summary"
+x = 562.0
+y = 176.0
+width = 560.0
+height = 92.0
+text = "Map circuits to the rooms and equipment they actually\nserve. Add solar, batteries, generators, and energy data\nwithout surrendering the household record to a cloud app."
+size = 20.0
+color = "#43546a"
+
+[[objects]]
+type = "rectangle"
+id = "panel-card"
+x = 560.0
+y = 294.0
+width = 560.0
+height = 118.0
+fill = "#fff1cc"
+stroke = "#d69113"
+
+[[objects]]
+type = "text"
+id = "panel-text"
+x = 584.0
+y = 314.0
+width = 512.0
+height = 84.0
+text = "SERVICE PANEL\nPhotograph the schedule. Correct unclear labels.\nLink each major circuit to its equipment detail card."
+size = 19.0
+color = "#744b08"
+
+[[objects]]
+type = "rectangle"
+id = "outage-card"
+x = 560.0
+y = 438.0
+width = 270.0
+height = 190.0
+fill = "#ffffff"
+stroke = "#b8c5cf"
+
+[[objects]]
+type = "text"
+id = "outage-text"
+x = 582.0
+y = 458.0
+width = 226.0
+height = 150.0
+text = "OUTAGE VIEW\n\n- Utility state\n- Battery reserve\n- Critical loads\n- Generator checklist"
+size = 18.0
+color = "#26384d"
+
+[[objects]]
+type = "rectangle"
+id = "agent-card"
+x = 852.0
+y = 438.0
+width = 268.0
+height = 190.0
+fill = "#e8eef8"
+stroke = "#5277a8"
+
+[[objects]]
+type = "text"
+id = "agent-text"
+x = 874.0
+y = 458.0
+width = 224.0
+height = 150.0
+text = "FUTURE AGENT TASK\n\n\"Build a circuit map\nfrom these panel notes\nand appliance records.\""
+size = 18.0
+color = "#344f73"
