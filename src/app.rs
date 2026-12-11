@@ -32,6 +32,24 @@ enum Mode {
     Present,
 }
 
+#[derive(Clone, Copy)]
+enum ObjectOrder {
+    BringToFront,
+    BringForward,
+    SendBackward,
+    SendToBack,
+}
+
+#[derive(Clone, Copy)]
+enum ObjectAlignment {
+    Left,
+    HorizontalCenter,
+    Right,
+    Top,
+    VerticalCenter,
+    Bottom,
+}
+
 struct ActiveGesture {
     id: GestureId,
     before: StackProject,
@@ -44,6 +62,8 @@ pub struct CardCraftApp {
     current_card: String,
     navigation_back: Vec<String>,
     selected_objects: Vec<String>,
+    object_clipboard: Vec<CardObject>,
+    paste_count: u32,
     mode: Mode,
     dirty: bool,
     status: String,
@@ -73,6 +93,8 @@ impl CardCraftApp {
             current_card,
             navigation_back: Vec::new(),
             selected_objects: Vec::new(),
+            object_clipboard: Vec::new(),
+            paste_count: 0,
             mode,
             dirty: false,
             status,
@@ -334,6 +356,198 @@ impl CardCraftApp {
         } else if !self.is_selected(id) {
             self.selected_objects = vec![id.to_owned()];
         }
+    }
+
+    fn select_all_objects(&mut self) {
+        self.selected_objects = self
+            .project
+            .card(&self.current_card)
+            .map(|card| {
+                card.objects
+                    .iter()
+                    .map(|object| object.id().to_owned())
+                    .collect()
+            })
+            .unwrap_or_default();
+        self.status = format!("{} object(s) selected", self.selected_objects.len());
+    }
+
+    fn copy_selected(&mut self) {
+        self.object_clipboard = self
+            .project
+            .card(&self.current_card)
+            .map(|card| {
+                card.objects
+                    .iter()
+                    .filter(|object| self.is_selected(object.id()))
+                    .cloned()
+                    .collect()
+            })
+            .unwrap_or_default();
+        self.paste_count = 0;
+        self.status = format!("Copied {} object(s)", self.object_clipboard.len());
+    }
+
+    fn cut_selected(&mut self) {
+        self.copy_selected();
+        if !self.object_clipboard.is_empty() {
+            self.delete_selected();
+            self.status = format!("Cut {} object(s)", self.object_clipboard.len());
+        }
+    }
+
+    fn paste_clipboard(&mut self) {
+        if self.object_clipboard.is_empty() {
+            return;
+        }
+        self.paste_count = self.paste_count.saturating_add(1);
+        self.insert_object_copies(self.object_clipboard.clone(), "Paste Objects");
+    }
+
+    fn duplicate_selected(&mut self) {
+        let objects = self
+            .project
+            .card(&self.current_card)
+            .map(|card| {
+                card.objects
+                    .iter()
+                    .filter(|object| self.is_selected(object.id()))
+                    .cloned()
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default();
+        if objects.is_empty() {
+            return;
+        }
+        self.paste_count = self.paste_count.saturating_add(1);
+        self.insert_object_copies(objects, "Duplicate Objects");
+    }
+
+    fn insert_object_copies(&mut self, objects: Vec<CardObject>, label: &'static str) {
+        let Some(card) = self.project.card(&self.current_card) else {
+            return;
+        };
+        let mut used = card
+            .objects
+            .iter()
+            .map(|object| object.id().to_owned())
+            .collect::<std::collections::HashSet<_>>();
+        let first_index = card.objects.len();
+        let mut edits = Vec::with_capacity(objects.len());
+        let mut selection = Vec::with_capacity(objects.len());
+        let offset = 20.0 * self.paste_count as f32;
+        for (offset_index, mut object) in objects.into_iter().enumerate() {
+            let id = unique_copy_id(object.id(), &used);
+            used.insert(id.clone());
+            object.set_id(id.clone());
+            object.move_by(offset, offset, self.project.manifest.canvas);
+            edits.push(StackEdit::InsertObject {
+                card_id: self.current_card.clone(),
+                index: first_index + offset_index,
+                object,
+            });
+            selection.push(id);
+        }
+        if self.apply_edits(label, edits) {
+            self.selected_objects = selection;
+        }
+    }
+
+    fn reorder_selected(&mut self, order: ObjectOrder) {
+        let Some(card) = self.project.card(&self.current_card) else {
+            return;
+        };
+        if self.selected_objects.is_empty() {
+            return;
+        }
+        let before = card
+            .objects
+            .iter()
+            .map(|object| object.id().to_owned())
+            .collect::<Vec<_>>();
+        let mut after = before.clone();
+        match order {
+            ObjectOrder::BringToFront => after.sort_by_key(|id| self.is_selected(id)),
+            ObjectOrder::SendToBack => after.sort_by_key(|id| !self.is_selected(id)),
+            ObjectOrder::BringForward => {
+                for index in (0..after.len().saturating_sub(1)).rev() {
+                    if self.is_selected(&after[index]) && !self.is_selected(&after[index + 1]) {
+                        after.swap(index, index + 1);
+                    }
+                }
+            }
+            ObjectOrder::SendBackward => {
+                for index in 1..after.len() {
+                    if self.is_selected(&after[index]) && !self.is_selected(&after[index - 1]) {
+                        after.swap(index, index - 1);
+                    }
+                }
+            }
+        }
+        if before != after {
+            self.apply_edits(
+                "Reorder Objects",
+                [StackEdit::ReorderObjects {
+                    card_id: self.current_card.clone(),
+                    before,
+                    after,
+                }],
+            );
+        }
+    }
+
+    fn align_selected(&mut self, alignment: ObjectAlignment) {
+        let Some(card) = self.project.card(&self.current_card) else {
+            return;
+        };
+        let selected = card
+            .objects
+            .iter()
+            .filter(|object| self.is_selected(object.id()))
+            .cloned()
+            .collect::<Vec<_>>();
+        if selected.len() < 2 {
+            return;
+        }
+        let left = selected
+            .iter()
+            .map(|object| object.position().0)
+            .fold(f32::INFINITY, f32::min);
+        let top = selected
+            .iter()
+            .map(|object| object.position().1)
+            .fold(f32::INFINITY, f32::min);
+        let right = selected
+            .iter()
+            .map(|object| object.position().0 + object.size().0)
+            .fold(f32::NEG_INFINITY, f32::max);
+        let bottom = selected
+            .iter()
+            .map(|object| object.position().1 + object.size().1)
+            .fold(f32::NEG_INFINITY, f32::max);
+        let horizontal_center = (left + right) / 2.0;
+        let vertical_center = (top + bottom) / 2.0;
+        let canvas = self.project.manifest.canvas;
+        let edits = selected.into_iter().filter_map(|before| {
+            let (x, y) = before.position();
+            let (width, height) = before.size();
+            let (target_x, target_y) = match alignment {
+                ObjectAlignment::Left => (left, y),
+                ObjectAlignment::HorizontalCenter => (horizontal_center - width / 2.0, y),
+                ObjectAlignment::Right => (right - width, y),
+                ObjectAlignment::Top => (x, top),
+                ObjectAlignment::VerticalCenter => (x, vertical_center - height / 2.0),
+                ObjectAlignment::Bottom => (x, bottom - height),
+            };
+            let mut after = before.clone();
+            after.move_by(target_x - x, target_y - y, canvas);
+            (after != before).then(|| StackEdit::ReplaceObject {
+                card_id: self.current_card.clone(),
+                before,
+                after,
+            })
+        });
+        self.apply_edits("Align Objects", edits.collect::<Vec<_>>());
     }
 
     fn set_mode(&mut self, mode: Mode) {
@@ -619,6 +833,26 @@ impl CardCraftApp {
             self.history_step(HistoryStep::Redo);
             return;
         }
+        if input.modifiers.command && input.key_pressed(egui::Key::A) {
+            self.select_all_objects();
+            return;
+        }
+        if input.modifiers.command && input.key_pressed(egui::Key::C) {
+            self.copy_selected();
+            return;
+        }
+        if input.modifiers.command && input.key_pressed(egui::Key::X) {
+            self.cut_selected();
+            return;
+        }
+        if input.modifiers.command && input.key_pressed(egui::Key::V) {
+            self.paste_clipboard();
+            return;
+        }
+        if input.modifiers.command && input.key_pressed(egui::Key::D) {
+            self.duplicate_selected();
+            return;
+        }
         if input.key_pressed(egui::Key::Delete) || input.key_pressed(egui::Key::Backspace) {
             self.delete_selected();
             return;
@@ -658,14 +892,26 @@ impl CardCraftApp {
         let current_index = self.current_card_index().unwrap_or(0);
         let can_delete_card =
             self.project.cards.len() > 1 && self.card_link_sources(&self.current_card).is_empty();
+        let selection_count = self.selected_objects.len();
+        let has_selection = selection_count > 0;
+        let can_align = selection_count > 1;
         let rows = [
             Row::new(&["File"], "card.new", "New Card"),
             Row::new(&["File"], "card.duplicate", "Duplicate Card"),
             Row::new(&["File"], "file.save", "Save").enabled(self.dirty),
             Row::new(&["Edit"], "edit.undo", "Undo").enabled(self.history.can_undo()),
             Row::new(&["Edit"], "edit.redo", "Redo").enabled(self.history.can_redo()),
-            Row::new(&["Edit"], "edit.delete", "Delete Selected Object")
-                .enabled(!self.selected_objects.is_empty()),
+            Row::new(&["Edit"], "edit.cut", "Cut").enabled(has_selection),
+            Row::new(&["Edit"], "edit.copy", "Copy").enabled(has_selection),
+            Row::new(&["Edit"], "edit.paste", "Paste")
+                .enabled(self.mode == Mode::Author && !self.object_clipboard.is_empty()),
+            Row::new(&["Edit"], "edit.duplicate", "Duplicate").enabled(has_selection),
+            Row::new(&["Edit"], "edit.delete", "Delete Selected Object").enabled(has_selection),
+            Row::new(&["Edit"], "edit.select_all", "Select All").enabled(
+                self.project
+                    .card(&self.current_card)
+                    .is_some_and(|card| !card.objects.is_empty()),
+            ),
             Row::new(&["Edit"], "card.delete", "Delete Card").enabled(can_delete_card),
             Row::new(&["Edit"], "card.move_earlier", "Move Card Earlier")
                 .enabled(current_index > 0),
@@ -693,6 +939,42 @@ impl CardCraftApp {
                 .enabled(self.mode == Mode::Author),
             Row::new(&["Objects"], "object.add_button", "New Button")
                 .enabled(self.mode == Mode::Author),
+            Row::new(
+                &["Objects", "Order"],
+                "object.bring_to_front",
+                "Bring to Front",
+            )
+            .enabled(has_selection),
+            Row::new(
+                &["Objects", "Order"],
+                "object.bring_forward",
+                "Bring Forward",
+            )
+            .enabled(has_selection),
+            Row::new(
+                &["Objects", "Order"],
+                "object.send_backward",
+                "Send Backward",
+            )
+            .enabled(has_selection),
+            Row::new(&["Objects", "Order"], "object.send_to_back", "Send to Back")
+                .enabled(has_selection),
+            Row::new(&["Objects", "Align"], "object.align_left", "Left").enabled(can_align),
+            Row::new(
+                &["Objects", "Align"],
+                "object.align_horizontal_center",
+                "Horizontal Centers",
+            )
+            .enabled(can_align),
+            Row::new(&["Objects", "Align"], "object.align_right", "Right").enabled(can_align),
+            Row::new(&["Objects", "Align"], "object.align_top", "Top").enabled(can_align),
+            Row::new(
+                &["Objects", "Align"],
+                "object.align_vertical_center",
+                "Vertical Centers",
+            )
+            .enabled(can_align),
+            Row::new(&["Objects", "Align"], "object.align_bottom", "Bottom").enabled(can_align),
         ];
         let mut model = from_items(&["File", "Edit", "Go", "Tools", "Objects"], &rows);
         model.tag_menu("File", MenuRole::File);
@@ -715,7 +997,12 @@ impl CardCraftApp {
             "card.set_start" => self.set_current_as_start(),
             "edit.undo" => self.history_step(HistoryStep::Undo),
             "edit.redo" => self.history_step(HistoryStep::Redo),
+            "edit.cut" => self.cut_selected(),
+            "edit.copy" => self.copy_selected(),
+            "edit.paste" => self.paste_clipboard(),
+            "edit.duplicate" => self.duplicate_selected(),
             "edit.delete" => self.delete_selected(),
+            "edit.select_all" => self.select_all_objects(),
             "go.back" => self.go_back(),
             "go.home" => {
                 let target = self.project.manifest.start_card.clone();
@@ -741,6 +1028,20 @@ impl CardCraftApp {
             "object.add_text" => self.add_text(),
             "object.add_rectangle" => self.add_rectangle(),
             "object.add_button" => self.add_button(),
+            "object.bring_to_front" => self.reorder_selected(ObjectOrder::BringToFront),
+            "object.bring_forward" => self.reorder_selected(ObjectOrder::BringForward),
+            "object.send_backward" => self.reorder_selected(ObjectOrder::SendBackward),
+            "object.send_to_back" => self.reorder_selected(ObjectOrder::SendToBack),
+            "object.align_left" => self.align_selected(ObjectAlignment::Left),
+            "object.align_horizontal_center" => {
+                self.align_selected(ObjectAlignment::HorizontalCenter);
+            }
+            "object.align_right" => self.align_selected(ObjectAlignment::Right),
+            "object.align_top" => self.align_selected(ObjectAlignment::Top),
+            "object.align_vertical_center" => {
+                self.align_selected(ObjectAlignment::VerticalCenter);
+            }
+            "object.align_bottom" => self.align_selected(ObjectAlignment::Bottom),
             _ => {}
         }
     }
@@ -1234,6 +1535,21 @@ fn resize_by(object: &mut CardObject, delta: Vec2, canvas: crate::model::CanvasS
     }
 }
 
+fn unique_copy_id(source: &str, used: &std::collections::HashSet<String>) -> String {
+    let first = format!("{source}-copy");
+    if !used.contains(&first) {
+        return first;
+    }
+    let mut number = 2_u64;
+    loop {
+        let candidate = format!("{source}-copy-{number}");
+        if !used.contains(&candidate) {
+            return candidate;
+        }
+        number += 1;
+    }
+}
+
 fn edit_common_geometry(ui: &mut egui::Ui, object: &mut CardObject) -> bool {
     let mut changed = false;
     let (x, y, width, height) = match object {
@@ -1316,7 +1632,7 @@ mod tests {
 
     use crate::model::{CanvasSize, Card, CardObject, FileEntry, StackManifest, StackProject};
 
-    use super::{CardCraftApp, Mode};
+    use super::{CardCraftApp, Mode, ObjectAlignment, ObjectOrder};
 
     #[test]
     fn nonblank_stack_opens_in_present_mode() {
@@ -1471,6 +1787,68 @@ mod tests {
     }
 
     #[test]
+    fn clipboard_paste_generates_unique_ids_and_undoes_atomically() {
+        let mut app = CardCraftApp::new(project());
+        app.project.cards[0].objects = vec![rectangle("first", 10.0, 10.0)];
+        app.saved_project = app.project.clone();
+        app.history = craft::behavior::EditHistory::new(&app.project);
+        app.selected_objects = vec!["first".to_owned()];
+
+        app.copy_selected();
+        app.paste_clipboard();
+        app.paste_clipboard();
+
+        let ids = app.project.cards[0]
+            .objects
+            .iter()
+            .map(|object| object.id())
+            .collect::<Vec<_>>();
+        assert_eq!(ids, ["first", "first-copy", "first-copy-2"]);
+        assert_eq!(app.project.cards[0].objects[1].position(), (30.0, 30.0));
+        assert_eq!(app.project.cards[0].objects[2].position(), (50.0, 50.0));
+
+        app.history_step(HistoryStep::Undo);
+        assert_eq!(app.project.cards[0].objects.len(), 2);
+        app.history_step(HistoryStep::Undo);
+        assert_eq!(app.project.cards[0].objects.len(), 1);
+    }
+
+    #[test]
+    fn layer_order_and_alignment_are_undoable() {
+        let mut app = CardCraftApp::new(project());
+        app.project.cards[0].objects = vec![
+            rectangle("first", 10.0, 10.0),
+            rectangle("second", 50.0, 30.0),
+            rectangle("third", 90.0, 50.0),
+        ];
+        app.saved_project = app.project.clone();
+        app.history = craft::behavior::EditHistory::new(&app.project);
+        app.selected_objects = vec!["first".to_owned(), "second".to_owned()];
+
+        app.reorder_selected(ObjectOrder::BringToFront);
+        let ids = app.project.cards[0]
+            .objects
+            .iter()
+            .map(|object| object.id())
+            .collect::<Vec<_>>();
+        assert_eq!(ids, ["third", "first", "second"]);
+
+        app.align_selected(ObjectAlignment::Left);
+        assert_eq!(app.project.cards[0].objects[1].position().0, 10.0);
+        assert_eq!(app.project.cards[0].objects[2].position().0, 10.0);
+
+        app.history_step(HistoryStep::Undo);
+        assert_eq!(app.project.cards[0].objects[2].position().0, 50.0);
+        app.history_step(HistoryStep::Undo);
+        let ids = app.project.cards[0]
+            .objects
+            .iter()
+            .map(|object| object.id())
+            .collect::<Vec<_>>();
+        assert_eq!(ids, ["first", "second", "third"]);
+    }
+
+    #[test]
     fn drag_updates_form_one_undo_step() {
         let mut app = CardCraftApp::new(project());
         app.project.cards[0].objects.push(CardObject::Text {
@@ -1531,6 +1909,18 @@ mod tests {
         app.history_step(HistoryStep::Undo);
         assert_eq!(app.project.cards[0].objects.len(), 2);
         assert!(!app.history.can_undo());
+    }
+
+    fn rectangle(id: &str, x: f32, y: f32) -> CardObject {
+        CardObject::Rectangle {
+            id: id.to_owned(),
+            x,
+            y,
+            width: 20.0,
+            height: 20.0,
+            fill: "#ffffff".to_owned(),
+            stroke: "#000000".to_owned(),
+        }
     }
 
     fn project() -> StackProject {

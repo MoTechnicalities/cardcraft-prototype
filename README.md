@@ -17,7 +17,7 @@ The latest public alpha is **`v0.1.0-alpha.2`**. It is an intentionally small,
 experimental vertical slice for contributors and curious testers—not a stable
 application or stack format commitment.
 
-The current development build is **`0.2.0-alpha.5`** and begins the
+The current development build is **`0.2.0-alpha.6`** and begins the
 Craft-aligned editing milestone described below. It has not yet been published
 as a GitHub release.
 
@@ -124,6 +124,10 @@ The original two-card relay troubleshooting stack remains in
 - Keep Go Back navigation history separate from document undo history.
 - Remove a deleted card file safely when the updated stack is saved.
 - Add and delete text, rectangle, and button objects.
+- Cut, copy, paste, duplicate, and select all card-layer objects with
+  collision-safe copied IDs.
+- Bring objects forward or backward, send them to the front or back, and align
+  selected edges or centers through undoable typed edits.
 - Navigate between cards through button targets.
 - Save deterministic, human-readable TOML.
 - Reject duplicate IDs, unsafe paths, invalid geometry, missing backgrounds, and broken card links.
@@ -306,8 +310,7 @@ render a changed card, inspect the PNG, and compare the result in CI without lau
 
 ## Next useful contributions
 
-1. Extend the Craft command surface with copy, paste, duplicate, ordering, alignment,
-   and grouping.
+1. Add object grouping, ungrouping, distribution, and reusable style controls.
 2. Move canvas navigation, snapping, guides, and tool gestures onto
    `craft-ui-canvas`.
 3. Add shared-background creation, assignment, editing, and reordering through

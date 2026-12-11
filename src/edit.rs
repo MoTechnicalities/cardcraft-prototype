@@ -19,6 +19,11 @@ pub enum StackEdit {
         before: CardObject,
         after: CardObject,
     },
+    ReorderObjects {
+        card_id: String,
+        before: Vec<String>,
+        after: Vec<String>,
+    },
     InsertCard {
         index: usize,
         entry: FileEntry,
@@ -51,6 +56,7 @@ impl StackEdit {
             Self::InsertObject { .. } => "Add Object",
             Self::RemoveObject { .. } => "Delete Object",
             Self::ReplaceObject { .. } => "Edit Object",
+            Self::ReorderObjects { .. } => "Reorder Objects",
             Self::InsertCard { .. } => "Add Card",
             Self::RemoveCard { .. } => "Delete Card",
             Self::MoveCard { .. } => "Move Card",
@@ -126,6 +132,34 @@ impl StackEdit {
                     return Err(EditError::ObjectChanged(before.id().to_owned()));
                 }
                 *current = after.clone();
+            }
+            Self::ReorderObjects {
+                card_id,
+                before,
+                after,
+            } => {
+                let card = project
+                    .card_mut(card_id)
+                    .ok_or_else(|| EditError::CardNotFound(card_id.clone()))?;
+                let current = card
+                    .objects
+                    .iter()
+                    .map(|object| object.id().to_owned())
+                    .collect::<Vec<_>>();
+                if current != *before || !same_ids(before, after) {
+                    return Err(EditError::ObjectOrderChanged(card_id.clone()));
+                }
+                let reordered = after
+                    .iter()
+                    .map(|id| {
+                        card.objects
+                            .iter()
+                            .find(|object| object.id() == id)
+                            .cloned()
+                            .ok_or_else(|| EditError::ObjectNotFound(id.clone()))
+                    })
+                    .collect::<Result<Vec<_>, _>>()?;
+                card.objects = reordered;
             }
             Self::InsertCard { index, entry, card } => {
                 if entry.id != card.id {
@@ -240,6 +274,15 @@ impl StackEdit {
                 before: after.clone(),
                 after: before.clone(),
             },
+            Self::ReorderObjects {
+                card_id,
+                before,
+                after,
+            } => Self::ReorderObjects {
+                card_id: card_id.clone(),
+                before: after.clone(),
+                after: before.clone(),
+            },
             Self::InsertCard { index, entry, card } => Self::RemoveCard {
                 index: *index,
                 entry: entry.clone(),
@@ -282,6 +325,8 @@ pub enum EditError {
     DuplicateObject(String),
     #[error("object changed before the edit could be applied: {0}")]
     ObjectChanged(String),
+    #[error("object order changed before the edit could be applied on card: {0}")]
+    ObjectOrderChanged(String),
     #[error("object ID cannot change from {before} to {after}")]
     ObjectIdChanged { before: String, after: String },
     #[error("object index {index} is outside card {card_id}")]
@@ -302,6 +347,17 @@ pub enum EditError {
     EmptyCardTitle,
     #[error("start card changed before the edit could be applied")]
     StartCardChanged,
+}
+
+fn same_ids(left: &[String], right: &[String]) -> bool {
+    if left.len() != right.len() {
+        return false;
+    }
+    let mut left = left.to_vec();
+    let mut right = right.to_vec();
+    left.sort_unstable();
+    right.sort_unstable();
+    left == right
 }
 
 #[cfg(test)]

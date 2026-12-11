@@ -121,6 +121,15 @@ impl CardObject {
         }
     }
 
+    pub fn set_id(&mut self, value: String) {
+        match self {
+            Self::Text { id, .. }
+            | Self::Rectangle { id, .. }
+            | Self::Button { id, .. }
+            | Self::Image { id, .. } => *id = value,
+        }
+    }
+
     pub fn position(&self) -> (f32, f32) {
         match self {
             Self::Text { x, y, .. }
