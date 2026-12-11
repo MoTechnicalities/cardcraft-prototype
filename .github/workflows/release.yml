@@ -39,7 +39,7 @@ jobs:
       - name: Package release archive
         shell: bash
         run: bash scripts/package-release.sh ${{ matrix.target }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: cardcraft-${{ matrix.target }}
           path: dist/*
@@ -54,7 +54,7 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
