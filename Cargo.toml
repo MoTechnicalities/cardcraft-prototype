@@ -1,6 +1,6 @@
 [package]
 name = "cardcraft-prototype"
-version = "0.2.0-alpha.3"
+version = "0.2.0-alpha.4"
 edition = "2024"
 description = "Folder-backed card stack parser and basic egui canvas"
 license = "MIT"

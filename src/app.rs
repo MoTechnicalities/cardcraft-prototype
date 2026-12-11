@@ -4,7 +4,7 @@ use craft::behavior::{
     CancelReason, EditEvent, EditHistory, GestureId, Mixed, edit_history::Step as HistoryStep,
 };
 use craft::{
-    menu::{LayoutOptions, MenuBarUi, MenuRole, Row, Target, from_items, layout},
+    menu::{ItemKind, LayoutOptions, MenuBarUi, MenuRole, Row, Target, from_items, layout},
     theme::ModeChoice,
     ui::{
         contract::Tracked,
@@ -326,6 +326,16 @@ impl CardCraftApp {
         }
     }
 
+    fn set_mode(&mut self, mode: Mode) {
+        self.mode = mode;
+        if mode == Mode::Present {
+            self.selected_objects.clear();
+            self.status = "Present mode: click a button to follow its link".to_owned();
+        } else {
+            self.status = "Author mode: select and edit card objects".to_owned();
+        }
+    }
+
     fn move_selected(&mut self, delta: Vec2, gesture: bool) {
         let Some(card) = self.project.card(&self.current_card) else {
             return;
@@ -391,6 +401,10 @@ impl CardCraftApp {
             self.history_step(HistoryStep::Redo);
             return;
         }
+        if input.modifiers.command && input.key_pressed(egui::Key::S) {
+            self.save();
+            return;
+        }
         if input.key_pressed(egui::Key::Delete) || input.key_pressed(egui::Key::Backspace) {
             self.delete_selected();
             return;
@@ -428,11 +442,23 @@ impl CardCraftApp {
 
     fn menu_bar(&mut self, root_ui: &mut egui::Ui) {
         let rows = [
+            Row::new(&["File"], "file.save", "Save").enabled(self.dirty),
             Row::new(&["Edit"], "edit.undo", "Undo").enabled(self.history.can_undo()),
             Row::new(&["Edit"], "edit.redo", "Redo").enabled(self.history.can_redo()),
             Row::new(&["Edit"], "edit.delete", "Delete").enabled(!self.selected_objects.is_empty()),
+            Row::new(&["Tools"], "mode.author", "Author Mode")
+                .kind(ItemKind::Radio(self.mode == Mode::Author)),
+            Row::new(&["Tools"], "mode.present", "Present Mode")
+                .kind(ItemKind::Radio(self.mode == Mode::Present)),
+            Row::new(&["Objects"], "object.add_text", "New Text")
+                .enabled(self.mode == Mode::Author),
+            Row::new(&["Objects"], "object.add_rectangle", "New Rectangle")
+                .enabled(self.mode == Mode::Author),
+            Row::new(&["Objects"], "object.add_button", "New Button")
+                .enabled(self.mode == Mode::Author),
         ];
-        let mut model = from_items(&["Edit"], &rows);
+        let mut model = from_items(&["File", "Edit", "Tools", "Objects"], &rows);
+        model.tag_menu("File", MenuRole::File);
         model.tag_menu("Edit", MenuRole::Edit);
         let laid_out = layout(&model, Target::current(), &LayoutOptions::new("CardCraft")).bar;
         let tracked = Tracked::new(laid_out);
@@ -443,59 +469,29 @@ impl CardCraftApp {
 
     fn run_command(&mut self, command: &str) {
         match command {
+            "file.save" => self.save(),
             "edit.undo" => self.history_step(HistoryStep::Undo),
             "edit.redo" => self.history_step(HistoryStep::Redo),
             "edit.delete" => self.delete_selected(),
+            "mode.author" => self.set_mode(Mode::Author),
+            "mode.present" => self.set_mode(Mode::Present),
+            "object.add_text" => self.add_text(),
+            "object.add_rectangle" => self.add_rectangle(),
+            "object.add_button" => self.add_button(),
             _ => {}
         }
     }
 
-    fn toolbar(&mut self, root_ui: &mut egui::Ui) {
-        egui::Panel::top("toolbar").show(root_ui, |ui| {
+    fn status_bar(&mut self, root_ui: &mut egui::Ui) {
+        egui::Panel::bottom("status-bar").show(root_ui, |ui| {
+            let mode = match self.mode {
+                Mode::Author => "Author",
+                Mode::Present => "Present",
+            };
+            let dirty = if self.dirty { " • unsaved" } else { "" };
             ui.horizontal(|ui| {
-                ui.heading("CardCraft");
+                ui.strong(mode);
                 ui.separator();
-                ui.selectable_value(&mut self.mode, Mode::Author, "Author");
-                ui.selectable_value(&mut self.mode, Mode::Present, "Present");
-                ui.separator();
-                if ui.button("Save").clicked() {
-                    self.save();
-                }
-                if self.mode == Mode::Author {
-                    if ui
-                        .add_enabled(self.history.can_undo(), egui::Button::new("Undo"))
-                        .clicked()
-                    {
-                        self.history_step(HistoryStep::Undo);
-                    }
-                    if ui
-                        .add_enabled(self.history.can_redo(), egui::Button::new("Redo"))
-                        .clicked()
-                    {
-                        self.history_step(HistoryStep::Redo);
-                    }
-                    ui.separator();
-                    if ui.button("+ Text").clicked() {
-                        self.add_text();
-                    }
-                    if ui.button("+ Rectangle").clicked() {
-                        self.add_rectangle();
-                    }
-                    if ui.button("+ Button").clicked() {
-                        self.add_button();
-                    }
-                    if ui
-                        .add_enabled(
-                            !self.selected_objects.is_empty(),
-                            egui::Button::new("Delete"),
-                        )
-                        .clicked()
-                    {
-                        self.delete_selected();
-                    }
-                }
-                ui.separator();
-                let dirty = if self.dirty { " • unsaved" } else { "" };
                 ui.label(format!("{}{}", self.status, dirty));
             });
         });
@@ -783,7 +779,7 @@ impl ShellApp for CardCraftApp {
 
     fn ui(&mut self, ui: &mut egui::Ui) {
         self.menu_bar(ui);
-        self.toolbar(ui);
+        self.status_bar(ui);
         self.card_list(ui);
         self.inspector(ui);
         self.canvas(ui);
@@ -1064,6 +1060,22 @@ mod tests {
         let mut app = CardCraftApp::new(project());
 
         assert_eq!(app.frame_input().root.mode, ModeChoice::Dark);
+    }
+
+    #[test]
+    fn menu_commands_control_mode_and_object_creation() {
+        let mut app = CardCraftApp::new(project());
+        app.selected_objects.push("selection".to_owned());
+
+        app.run_command("mode.present");
+        assert_eq!(app.mode, Mode::Present);
+        assert!(app.selected_objects.is_empty());
+
+        app.run_command("mode.author");
+        app.run_command("object.add_text");
+        assert_eq!(app.mode, Mode::Author);
+        assert_eq!(app.project.cards[0].objects.len(), 1);
+        assert!(app.history.can_undo());
     }
 
     #[test]

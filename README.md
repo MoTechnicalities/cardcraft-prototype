@@ -17,7 +17,7 @@ The latest public alpha is **`v0.1.0-alpha.2`**. It is an intentionally small,
 experimental vertical slice for contributors and curious testers—not a stable
 application or stack format commitment.
 
-The current development build is **`0.2.0-alpha.3`** and begins the
+The current development build is **`0.2.0-alpha.4`** and begins the
 Craft-aligned editing milestone described below. It has not yet been published
 as a GitHub release.
 
@@ -115,7 +115,8 @@ The original two-card relay troubleshooting stack remains in
 - Drag and keyboard-nudge selections, and resize a single object with its corner handle.
 - Undo or redo additions, deletions, inspector changes, moves, and resizes.
 - Group every continuous move or resize gesture into one undo step.
-- Use the Craft Edit menu or keyboard shortcuts for undo, redo, and deletion.
+- Use the Craft File, Edit, Tools, and Objects menus for saving, mode changes,
+  undo/redo, deletion, and object creation.
 - Add and delete text, rectangle, and button objects.
 - Navigate between cards through button targets.
 - Save deterministic, human-readable TOML.
