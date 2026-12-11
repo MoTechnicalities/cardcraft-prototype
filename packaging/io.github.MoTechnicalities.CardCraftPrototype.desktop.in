@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=CardCraft Prototype
+GenericName=Interactive card stack
+Comment=Explore transparent, folder-backed interactive card stacks
+TryExec=@EXECUTABLE@
+Exec=@EXECUTABLE@
+Icon=cardcraft-prototype
+Terminal=false
+StartupNotify=true
+Categories=Utility;
+Keywords=cards;stack;hypermedia;guide;local;

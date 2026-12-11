@@ -132,6 +132,27 @@ Open another stack folder:
 cargo run -- /path/to/my-stack
 ```
 
+## Install from source on Linux
+
+The local installer builds the optimized binary and installs a versioned,
+per-user bundle without `sudo`:
+
+```bash
+bash scripts/install-local.sh
+```
+
+It installs:
+
+- the binary and both example stacks under
+  `~/.local/lib/cardcraft-prototype/VERSION/`;
+- a stable `~/.local/bin/cardcraft-prototype` command;
+- a desktop launcher under `~/.local/share/applications/`; and
+- the CardCraft application icon under the user icon theme.
+
+The launcher and command open the Home Systems Guide by default. Set `PREFIX`
+or `XDG_DATA_HOME` before running the script to override the standard per-user
+locations.
+
 Validate without opening a window:
 
 ```bash
