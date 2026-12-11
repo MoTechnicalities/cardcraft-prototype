@@ -68,7 +68,11 @@ pub fn load_stack(root: impl AsRef<Path>) -> Result<StackProject, StackError> {
 
 pub fn save_stack(project: &StackProject) -> Result<(), StackError> {
     validate_stack(project)?;
-    write_toml_atomic(&project.root.join(MANIFEST_FILE), &project.manifest)?;
+    let manifest_path = project.root.join(MANIFEST_FILE);
+    let previous_manifest = manifest_path
+        .is_file()
+        .then(|| read_toml::<StackManifest>(&manifest_path))
+        .transpose()?;
 
     for entry in &project.manifest.backgrounds {
         let background = project
@@ -88,6 +92,44 @@ pub fn save_stack(project: &StackProject) -> Result<(), StackError> {
         write_toml_atomic(&project.root.join(&entry.file), card)?;
     }
 
+    write_toml_atomic(&manifest_path, &project.manifest)?;
+    if let Some(previous_manifest) = previous_manifest {
+        remove_stale_card_files(project, &previous_manifest)?;
+    }
+
+    Ok(())
+}
+
+fn remove_stale_card_files(
+    project: &StackProject,
+    previous_manifest: &StackManifest,
+) -> Result<(), StackError> {
+    let live_paths = project
+        .manifest
+        .cards
+        .iter()
+        .chain(&project.manifest.backgrounds)
+        .map(|entry| entry.file.as_str())
+        .collect::<HashSet<_>>();
+    for entry in &previous_manifest.cards {
+        if live_paths.contains(entry.file.as_str()) {
+            continue;
+        }
+        let relative = Path::new(&entry.file);
+        if !is_safe_relative_path(relative) {
+            return Err(validation_error(format!(
+                "refusing to remove unsafe former card path '{}'",
+                entry.file
+            )));
+        }
+        let path = project.root.join(relative);
+        if path.exists() {
+            fs::remove_file(&path).map_err(|source| StackError::Write {
+                path: path.display().to_string(),
+                source,
+            })?;
+        }
+    }
     Ok(())
 }
 
@@ -472,6 +514,23 @@ background = "standard"
         assert_eq!(project.manifest, reloaded.manifest);
         assert_eq!(project.cards, reloaded.cards);
         assert_eq!(project.backgrounds, reloaded.backgrounds);
+    }
+
+    #[test]
+    fn save_removes_only_deleted_card_files() {
+        let directory = fixture();
+        let mut project = load_stack(directory.path()).expect("fixture should load");
+        project.cards[0].objects.clear();
+        project.cards.remove(1);
+        project.manifest.cards.remove(1);
+
+        save_stack(&project).expect("card deletion should save");
+
+        assert!(!directory.path().join("cards/detail.toml").exists());
+        assert!(directory.path().join("cards/home.toml").exists());
+        let reloaded = load_stack(directory.path()).expect("saved stack should reload");
+        assert_eq!(reloaded.cards.len(), 1);
+        assert_eq!(reloaded.cards[0].id, "home");
     }
 
     #[test]

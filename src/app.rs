@@ -22,7 +22,7 @@ use eframe::egui::{
 
 use crate::{
     edit::StackEdit,
-    model::{CardObject, ImageFit, SceneLayer, StackProject},
+    model::{Card, CardObject, FileEntry, ImageFit, SceneLayer, StackProject},
     storage::save_stack,
 };
 
@@ -42,6 +42,7 @@ pub struct CardCraftApp {
     saved_project: StackProject,
     history: EditHistory<StackProject>,
     current_card: String,
+    navigation_back: Vec<String>,
     selected_objects: Vec<String>,
     mode: Mode,
     dirty: bool,
@@ -70,6 +71,7 @@ impl CardCraftApp {
             history,
             project,
             current_card,
+            navigation_back: Vec::new(),
             selected_objects: Vec::new(),
             mode,
             dirty: false,
@@ -286,7 +288,15 @@ impl CardCraftApp {
         if self.active_gesture.is_some() {
             self.cancel_gesture(CancelReason::UndoDuringGesture);
         }
+        let current_index = self.current_card_index().unwrap_or(0);
         if self.history.step(&mut self.project, step) {
+            if self.project.card(&self.current_card).is_none() {
+                let fallback = current_index.min(self.project.cards.len().saturating_sub(1));
+                self.current_card
+                    .clone_from(&self.project.cards[fallback].id);
+            }
+            self.navigation_back
+                .retain(|card_id| self.project.card(card_id).is_some());
             self.selected_objects.retain(|id| {
                 self.project
                     .card(&self.current_card)
@@ -336,6 +346,207 @@ impl CardCraftApp {
         }
     }
 
+    fn current_card_index(&self) -> Option<usize> {
+        self.project
+            .cards
+            .iter()
+            .position(|card| card.id == self.current_card)
+    }
+
+    fn navigate_to(&mut self, card_id: &str) {
+        if card_id == self.current_card || self.project.card(card_id).is_none() {
+            return;
+        }
+        self.navigation_back.push(self.current_card.clone());
+        if self.navigation_back.len() > 100 {
+            self.navigation_back.remove(0);
+        }
+        self.current_card = card_id.to_owned();
+        self.selected_objects.clear();
+        if let Some(card) = self.project.card(card_id) {
+            self.status = format!("Card: {}", card.title);
+        }
+    }
+
+    fn go_back(&mut self) {
+        while let Some(card_id) = self.navigation_back.pop() {
+            if self.project.card(&card_id).is_some() && card_id != self.current_card {
+                self.current_card = card_id;
+                self.selected_objects.clear();
+                self.status = "Returned to previous card".to_owned();
+                break;
+            }
+        }
+    }
+
+    fn navigate_to_index(&mut self, index: usize) {
+        if let Some(card_id) = self.project.cards.get(index).map(|card| card.id.clone()) {
+            self.navigate_to(&card_id);
+        }
+    }
+
+    fn next_card_identity(&self) -> (String, String, String) {
+        let mut number = 1_u64;
+        loop {
+            let id = format!("card-{number}");
+            let file = format!("cards/{number:03}_{id}.toml");
+            let unused = self
+                .project
+                .manifest
+                .cards
+                .iter()
+                .all(|entry| entry.id != id && entry.file != file)
+                && !self.project.root.join(&file).exists();
+            if unused {
+                return (id, file, format!("New Card {number}"));
+            }
+            number += 1;
+        }
+    }
+
+    fn add_card(&mut self, duplicate: bool) {
+        let (id, file, default_title) = self.next_card_identity();
+        let index = self
+            .current_card_index()
+            .map_or(self.project.cards.len(), |index| index + 1);
+        let current = self.project.card(&self.current_card).cloned();
+        let card = if duplicate {
+            let Some(mut source) = current else {
+                return;
+            };
+            source.id.clone_from(&id);
+            source.title = format!("{} Copy", source.title);
+            source
+        } else {
+            Card {
+                id: id.clone(),
+                title: default_title,
+                background: current.and_then(|card| card.background),
+                objects: Vec::new(),
+            }
+        };
+        let edit = StackEdit::InsertCard {
+            index,
+            entry: FileEntry {
+                id: id.clone(),
+                file,
+            },
+            card,
+        };
+        let label = if duplicate {
+            "Duplicate Card"
+        } else {
+            "Add Card"
+        };
+        if self.apply_edits(label, [edit]) {
+            self.navigation_back.push(self.current_card.clone());
+            self.current_card = id;
+            self.set_mode(Mode::Author);
+        }
+    }
+
+    fn card_link_sources(&self, card_id: &str) -> Vec<String> {
+        let card_sources = self
+            .project
+            .cards
+            .iter()
+            .filter(|card| card.id != card_id)
+            .flat_map(|card| {
+                card.objects.iter().filter_map(move |object| match object {
+                    CardObject::Button { target, .. } if target == card_id => {
+                        Some(format!("card '{}'", card.title))
+                    }
+                    _ => None,
+                })
+            });
+        let background_sources = self.project.backgrounds.iter().flat_map(|background| {
+            background
+                .objects
+                .iter()
+                .filter_map(move |object| match object {
+                    CardObject::Button { target, .. } if target == card_id => {
+                        Some(format!("background '{}'", background.title))
+                    }
+                    _ => None,
+                })
+        });
+        card_sources.chain(background_sources).collect()
+    }
+
+    fn delete_current_card(&mut self) {
+        if self.project.cards.len() <= 1 {
+            self.status = "Delete refused: a stack must keep one card".to_owned();
+            return;
+        }
+        let sources = self.card_link_sources(&self.current_card);
+        if !sources.is_empty() {
+            self.status = format!(
+                "Delete refused: {} link(s) still target this card from {}",
+                sources.len(),
+                sources.join(", ")
+            );
+            return;
+        }
+        let Some(index) = self.current_card_index() else {
+            return;
+        };
+        let replacement_index = if index + 1 < self.project.cards.len() {
+            index + 1
+        } else {
+            index - 1
+        };
+        let replacement = self.project.cards[replacement_index].id.clone();
+        let entry = self.project.manifest.cards[index].clone();
+        let card = self.project.cards[index].clone();
+        let mut edits = Vec::new();
+        if self.project.manifest.start_card == self.current_card {
+            edits.push(StackEdit::SetStartCard {
+                before: self.current_card.clone(),
+                after: replacement.clone(),
+            });
+        }
+        edits.push(StackEdit::RemoveCard { index, entry, card });
+        if self.apply_edits("Delete Card", edits) {
+            self.current_card = replacement;
+            self.navigation_back
+                .retain(|card_id| self.project.card(card_id).is_some());
+            self.selected_objects.clear();
+        }
+    }
+
+    fn move_current_card(&mut self, offset: isize) {
+        let Some(from) = self.current_card_index() else {
+            return;
+        };
+        let Some(to) = from.checked_add_signed(offset) else {
+            return;
+        };
+        if to >= self.project.cards.len() {
+            return;
+        }
+        self.apply_edits(
+            "Move Card",
+            [StackEdit::MoveCard {
+                card_id: self.current_card.clone(),
+                from,
+                to,
+            }],
+        );
+    }
+
+    fn set_current_as_start(&mut self) {
+        if self.project.manifest.start_card == self.current_card {
+            return;
+        }
+        self.apply_edits(
+            "Set Start Card",
+            [StackEdit::SetStartCard {
+                before: self.project.manifest.start_card.clone(),
+                after: self.current_card.clone(),
+            }],
+        );
+    }
+
     fn move_selected(&mut self, delta: Vec2, gesture: bool) {
         let Some(card) = self.project.card(&self.current_card) else {
             return;
@@ -381,10 +592,17 @@ impl CardCraftApp {
     }
 
     fn handle_shortcuts(&mut self, context: &egui::Context) {
-        if self.mode != Mode::Author || context.egui_wants_keyboard_input() {
+        if context.egui_wants_keyboard_input() {
             return;
         }
         let input = context.input(|input| input.clone());
+        if input.modifiers.command && input.key_pressed(egui::Key::S) {
+            self.save();
+            return;
+        }
+        if self.mode != Mode::Author {
+            return;
+        }
         if input.key_pressed(egui::Key::Escape) && self.active_gesture.is_some() {
             self.cancel_gesture(CancelReason::Escape);
             return;
@@ -399,10 +617,6 @@ impl CardCraftApp {
         }
         if input.modifiers.command && input.key_pressed(egui::Key::Y) {
             self.history_step(HistoryStep::Redo);
-            return;
-        }
-        if input.modifiers.command && input.key_pressed(egui::Key::S) {
-            self.save();
             return;
         }
         if input.key_pressed(egui::Key::Delete) || input.key_pressed(egui::Key::Backspace) {
@@ -441,11 +655,34 @@ impl CardCraftApp {
     }
 
     fn menu_bar(&mut self, root_ui: &mut egui::Ui) {
+        let current_index = self.current_card_index().unwrap_or(0);
+        let can_delete_card =
+            self.project.cards.len() > 1 && self.card_link_sources(&self.current_card).is_empty();
         let rows = [
+            Row::new(&["File"], "card.new", "New Card"),
+            Row::new(&["File"], "card.duplicate", "Duplicate Card"),
             Row::new(&["File"], "file.save", "Save").enabled(self.dirty),
             Row::new(&["Edit"], "edit.undo", "Undo").enabled(self.history.can_undo()),
             Row::new(&["Edit"], "edit.redo", "Redo").enabled(self.history.can_redo()),
-            Row::new(&["Edit"], "edit.delete", "Delete").enabled(!self.selected_objects.is_empty()),
+            Row::new(&["Edit"], "edit.delete", "Delete Selected Object")
+                .enabled(!self.selected_objects.is_empty()),
+            Row::new(&["Edit"], "card.delete", "Delete Card").enabled(can_delete_card),
+            Row::new(&["Edit"], "card.move_earlier", "Move Card Earlier")
+                .enabled(current_index > 0),
+            Row::new(&["Edit"], "card.move_later", "Move Card Later")
+                .enabled(current_index + 1 < self.project.cards.len()),
+            Row::new(&["Go"], "go.back", "Back").enabled(!self.navigation_back.is_empty()),
+            Row::new(&["Go"], "go.home", "Home Card")
+                .enabled(self.current_card != self.project.manifest.start_card),
+            Row::new(&["Go"], "go.previous", "Previous Card").enabled(current_index > 0),
+            Row::new(&["Go"], "go.next", "Next Card")
+                .enabled(current_index + 1 < self.project.cards.len()),
+            Row::new(&["Go"], "go.first", "First Card").enabled(current_index > 0),
+            Row::new(&["Go"], "go.last", "Last Card")
+                .enabled(current_index + 1 < self.project.cards.len()),
+            Row::new(&["Go"], "card.set_start", "Set as Start Card").kind(ItemKind::Check(
+                self.current_card == self.project.manifest.start_card,
+            )),
             Row::new(&["Tools"], "mode.author", "Author Mode")
                 .kind(ItemKind::Radio(self.mode == Mode::Author)),
             Row::new(&["Tools"], "mode.present", "Present Mode")
@@ -457,7 +694,7 @@ impl CardCraftApp {
             Row::new(&["Objects"], "object.add_button", "New Button")
                 .enabled(self.mode == Mode::Author),
         ];
-        let mut model = from_items(&["File", "Edit", "Tools", "Objects"], &rows);
+        let mut model = from_items(&["File", "Edit", "Go", "Tools", "Objects"], &rows);
         model.tag_menu("File", MenuRole::File);
         model.tag_menu("Edit", MenuRole::Edit);
         let laid_out = layout(&model, Target::current(), &LayoutOptions::new("CardCraft")).bar;
@@ -470,9 +707,35 @@ impl CardCraftApp {
     fn run_command(&mut self, command: &str) {
         match command {
             "file.save" => self.save(),
+            "card.new" => self.add_card(false),
+            "card.duplicate" => self.add_card(true),
+            "card.delete" => self.delete_current_card(),
+            "card.move_earlier" => self.move_current_card(-1),
+            "card.move_later" => self.move_current_card(1),
+            "card.set_start" => self.set_current_as_start(),
             "edit.undo" => self.history_step(HistoryStep::Undo),
             "edit.redo" => self.history_step(HistoryStep::Redo),
             "edit.delete" => self.delete_selected(),
+            "go.back" => self.go_back(),
+            "go.home" => {
+                let target = self.project.manifest.start_card.clone();
+                self.navigate_to(&target);
+            }
+            "go.previous" => {
+                if let Some(index) = self
+                    .current_card_index()
+                    .and_then(|index| index.checked_sub(1))
+                {
+                    self.navigate_to_index(index);
+                }
+            }
+            "go.next" => {
+                if let Some(index) = self.current_card_index() {
+                    self.navigate_to_index(index + 1);
+                }
+            }
+            "go.first" => self.navigate_to_index(0),
+            "go.last" => self.navigate_to_index(self.project.cards.len().saturating_sub(1)),
             "mode.author" => self.set_mode(Mode::Author),
             "mode.present" => self.set_mode(Mode::Present),
             "object.add_text" => self.add_text(),
@@ -505,14 +768,17 @@ impl CardCraftApp {
                 ui.heading(&self.project.manifest.title);
                 ui.label("Cards");
                 ui.separator();
+                let mut navigate_to = None;
                 for card in &self.project.cards {
                     if ui
                         .selectable_label(self.current_card == card.id, &card.title)
                         .clicked()
                     {
-                        self.current_card.clone_from(&card.id);
-                        self.selected_objects.clear();
+                        navigate_to = Some(card.id.clone());
                     }
+                }
+                if let Some(card_id) = navigate_to {
+                    self.navigate_to(&card_id);
                 }
                 ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
                     ui.small(format!(
@@ -533,6 +799,25 @@ impl CardCraftApp {
             .default_size(260.0)
             .show(root_ui, |ui| {
                 ui.heading("Inspector");
+                if let Some(card) = self.project.card(&self.current_card) {
+                    let before = card.title.clone();
+                    let mut after = before.clone();
+                    ui.label("Card title");
+                    if ui.text_edit_singleline(&mut after).changed() && !after.trim().is_empty() {
+                        self.apply_edits(
+                            "Rename Card",
+                            [StackEdit::RenameCard {
+                                card_id: self.current_card.clone(),
+                                before,
+                                after,
+                            }],
+                        );
+                    }
+                    if self.project.manifest.start_card == self.current_card {
+                        ui.small("Start card");
+                    }
+                    ui.separator();
+                }
                 let [selected] = self.selected_objects.as_slice() else {
                     if self.selected_objects.is_empty() {
                         ui.label("Select an object on the card.");
@@ -737,8 +1022,7 @@ impl CardCraftApp {
                     && response.clicked()
                     && let CardObject::Button { target, .. } = &object
                 {
-                    self.current_card.clone_from(target);
-                    self.selected_objects.clear();
+                    self.navigate_to(target);
                     break;
                 }
             }
@@ -1022,12 +1306,13 @@ fn parse_color(value: &str, fallback: Color32) -> Color32 {
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
+    use std::{fs, path::PathBuf};
 
     use craft::{
         behavior::edit_history::Step as HistoryStep, theme::ModeChoice, ui::shell::app::ShellApp,
     };
     use eframe::egui::Vec2;
+    use tempfile::tempdir;
 
     use crate::model::{CanvasSize, Card, CardObject, FileEntry, StackManifest, StackProject};
 
@@ -1092,6 +1377,97 @@ mod tests {
 
         app.history_step(HistoryStep::Redo);
         assert_eq!(app.project.cards[0].objects.len(), 1);
+    }
+
+    #[test]
+    fn card_creation_uses_deterministic_identity_and_is_undoable() {
+        let mut app = CardCraftApp::new(project());
+
+        app.run_command("card.new");
+
+        assert_eq!(app.current_card, "card-1");
+        assert_eq!(app.project.cards[1].title, "New Card 1");
+        assert_eq!(app.project.manifest.cards[1].file, "cards/001_card-1.toml");
+        assert_eq!(app.mode, Mode::Author);
+
+        app.history_step(HistoryStep::Undo);
+        assert_eq!(app.current_card, "home");
+        assert_eq!(app.project.cards.len(), 1);
+    }
+
+    #[test]
+    fn card_creation_does_not_overwrite_an_orphan_file() {
+        let directory = tempdir().expect("temporary directory should exist");
+        fs::create_dir(directory.path().join("cards")).expect("cards directory should exist");
+        fs::write(
+            directory.path().join("cards/001_card-1.toml"),
+            "orphan content",
+        )
+        .expect("orphan should write");
+        let mut project = project();
+        project.root = directory.path().to_path_buf();
+        let mut app = CardCraftApp::new(project);
+
+        app.run_command("card.new");
+
+        assert_eq!(app.current_card, "card-2");
+        assert_eq!(app.project.manifest.cards[1].file, "cards/002_card-2.toml");
+        assert_eq!(
+            fs::read_to_string(directory.path().join("cards/001_card-1.toml"))
+                .expect("orphan should remain"),
+            "orphan content"
+        );
+    }
+
+    #[test]
+    fn deleting_start_card_updates_start_and_undo_restores_both() {
+        let mut app = CardCraftApp::new(project());
+        app.run_command("card.new");
+        app.current_card = "home".to_owned();
+
+        app.delete_current_card();
+
+        assert_eq!(app.current_card, "card-1");
+        assert_eq!(app.project.manifest.start_card, "card-1");
+        assert_eq!(app.project.cards.len(), 1);
+
+        app.history_step(HistoryStep::Undo);
+        assert_eq!(app.project.manifest.start_card, "home");
+        assert_eq!(app.project.cards.len(), 2);
+    }
+
+    #[test]
+    fn card_with_incoming_link_cannot_be_deleted() {
+        let mut app = CardCraftApp::new(project());
+        app.run_command("card.new");
+        app.project.cards[0].objects.push(CardObject::Button {
+            id: "open-new".to_owned(),
+            x: 10.0,
+            y: 10.0,
+            width: 100.0,
+            height: 40.0,
+            label: "Open".to_owned(),
+            target: "card-1".to_owned(),
+        });
+
+        app.delete_current_card();
+
+        assert_eq!(app.project.cards.len(), 2);
+        assert!(app.status.contains("Delete refused"));
+        assert!(app.status.contains("card 'Home'"));
+    }
+
+    #[test]
+    fn go_back_uses_navigation_history_not_document_history() {
+        let mut app = CardCraftApp::new(project());
+        app.run_command("card.new");
+        let undo_steps_before = app.history.can_undo();
+
+        app.navigate_to("home");
+        app.go_back();
+
+        assert_eq!(app.current_card, "card-1");
+        assert_eq!(app.history.can_undo(), undo_steps_before);
     }
 
     #[test]

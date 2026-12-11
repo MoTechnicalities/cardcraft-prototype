@@ -17,7 +17,7 @@ The latest public alpha is **`v0.1.0-alpha.2`**. It is an intentionally small,
 experimental vertical slice for contributors and curious testers—not a stable
 application or stack format commitment.
 
-The current development build is **`0.2.0-alpha.4`** and begins the
+The current development build is **`0.2.0-alpha.5`** and begins the
 Craft-aligned editing milestone described below. It has not yet been published
 as a GitHub release.
 
@@ -117,6 +117,12 @@ The original two-card relay troubleshooting stack remains in
 - Group every continuous move or resize gesture into one undo step.
 - Use the Craft File, Edit, Tools, and Objects menus for saving, mode changes,
   undo/redo, deletion, and object creation.
+- Create, duplicate, rename, delete, and reorder cards through undoable typed edits.
+- Refuse card deletion while another card or background still links to it.
+- Set the start card and navigate through a Craft **Go** menu with Home, Back,
+  Previous, Next, First, and Last commands.
+- Keep Go Back navigation history separate from document undo history.
+- Remove a deleted card file safely when the updated stack is saved.
 - Add and delete text, rectangle, and button objects.
 - Navigate between cards through button targets.
 - Save deterministic, human-readable TOML.
@@ -304,7 +310,8 @@ render a changed card, inspect the PNG, and compare the result in CI without lau
    and grouping.
 2. Move canvas navigation, snapping, guides, and tool gestures onto
    `craft-ui-canvas`.
-3. Add card/background creation and reordering through typed edits.
+3. Add shared-background creation, assignment, editing, and reordering through
+   typed edits.
 4. Expose the same edits through `craft-mcp-server` and the CLI.
 5. Add a sandboxed event model only after the object and permission models stabilize.
 

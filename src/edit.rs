@@ -1,6 +1,6 @@
 use thiserror::Error;
 
-use crate::model::{CardObject, StackProject};
+use crate::model::{Card, CardObject, FileEntry, StackProject};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum StackEdit {
@@ -19,6 +19,30 @@ pub enum StackEdit {
         before: CardObject,
         after: CardObject,
     },
+    InsertCard {
+        index: usize,
+        entry: FileEntry,
+        card: Card,
+    },
+    RemoveCard {
+        index: usize,
+        entry: FileEntry,
+        card: Card,
+    },
+    MoveCard {
+        card_id: String,
+        from: usize,
+        to: usize,
+    },
+    RenameCard {
+        card_id: String,
+        before: String,
+        after: String,
+    },
+    SetStartCard {
+        before: String,
+        after: String,
+    },
 }
 
 impl StackEdit {
@@ -27,6 +51,11 @@ impl StackEdit {
             Self::InsertObject { .. } => "Add Object",
             Self::RemoveObject { .. } => "Delete Object",
             Self::ReplaceObject { .. } => "Edit Object",
+            Self::InsertCard { .. } => "Add Card",
+            Self::RemoveCard { .. } => "Delete Card",
+            Self::MoveCard { .. } => "Move Card",
+            Self::RenameCard { .. } => "Rename Card",
+            Self::SetStartCard { .. } => "Set Start Card",
         }
     }
 
@@ -98,6 +127,86 @@ impl StackEdit {
                 }
                 *current = after.clone();
             }
+            Self::InsertCard { index, entry, card } => {
+                if entry.id != card.id {
+                    return Err(EditError::CardEntryMismatch {
+                        entry: entry.id.clone(),
+                        card: card.id.clone(),
+                    });
+                }
+                if project
+                    .manifest
+                    .cards
+                    .iter()
+                    .any(|existing| existing.id == entry.id || existing.file == entry.file)
+                    || project.cards.iter().any(|existing| existing.id == card.id)
+                {
+                    return Err(EditError::DuplicateCard(card.id.clone()));
+                }
+                if *index > project.cards.len() || *index > project.manifest.cards.len() {
+                    return Err(EditError::CardIndexOutOfBounds(*index));
+                }
+                project.manifest.cards.insert(*index, entry.clone());
+                project.cards.insert(*index, card.clone());
+            }
+            Self::RemoveCard { index, entry, card } => {
+                if project.cards.len() <= 1 {
+                    return Err(EditError::CannotRemoveFinalCard);
+                }
+                if project.manifest.start_card == card.id {
+                    return Err(EditError::CannotRemoveStartCard(card.id.clone()));
+                }
+                let Some(current_entry) = project.manifest.cards.get(*index) else {
+                    return Err(EditError::CardIndexOutOfBounds(*index));
+                };
+                let Some(current_card) = project.cards.get(*index) else {
+                    return Err(EditError::CardIndexOutOfBounds(*index));
+                };
+                if current_entry != entry || current_card != card {
+                    return Err(EditError::CardChanged(card.id.clone()));
+                }
+                project.manifest.cards.remove(*index);
+                project.cards.remove(*index);
+            }
+            Self::MoveCard { card_id, from, to } => {
+                if *from >= project.cards.len() || *to >= project.cards.len() {
+                    return Err(EditError::CardIndexOutOfBounds((*from).max(*to)));
+                }
+                if project.cards[*from].id != *card_id
+                    || project.manifest.cards[*from].id != *card_id
+                {
+                    return Err(EditError::CardChanged(card_id.clone()));
+                }
+                let card = project.cards.remove(*from);
+                let entry = project.manifest.cards.remove(*from);
+                project.cards.insert(*to, card);
+                project.manifest.cards.insert(*to, entry);
+            }
+            Self::RenameCard {
+                card_id,
+                before,
+                after,
+            } => {
+                if after.trim().is_empty() {
+                    return Err(EditError::EmptyCardTitle);
+                }
+                let card = project
+                    .card_mut(card_id)
+                    .ok_or_else(|| EditError::CardNotFound(card_id.clone()))?;
+                if card.title != *before {
+                    return Err(EditError::CardChanged(card_id.clone()));
+                }
+                card.title.clone_from(after);
+            }
+            Self::SetStartCard { before, after } => {
+                if project.manifest.start_card != *before {
+                    return Err(EditError::StartCardChanged);
+                }
+                if project.card(after).is_none() {
+                    return Err(EditError::CardNotFound(after.clone()));
+                }
+                project.manifest.start_card.clone_from(after);
+            }
         }
         Ok(())
     }
@@ -131,6 +240,34 @@ impl StackEdit {
                 before: after.clone(),
                 after: before.clone(),
             },
+            Self::InsertCard { index, entry, card } => Self::RemoveCard {
+                index: *index,
+                entry: entry.clone(),
+                card: card.clone(),
+            },
+            Self::RemoveCard { index, entry, card } => Self::InsertCard {
+                index: *index,
+                entry: entry.clone(),
+                card: card.clone(),
+            },
+            Self::MoveCard { card_id, from, to } => Self::MoveCard {
+                card_id: card_id.clone(),
+                from: *to,
+                to: *from,
+            },
+            Self::RenameCard {
+                card_id,
+                before,
+                after,
+            } => Self::RenameCard {
+                card_id: card_id.clone(),
+                before: after.clone(),
+                after: before.clone(),
+            },
+            Self::SetStartCard { before, after } => Self::SetStartCard {
+                before: after.clone(),
+                after: before.clone(),
+            },
         }
     }
 }
@@ -149,6 +286,22 @@ pub enum EditError {
     ObjectIdChanged { before: String, after: String },
     #[error("object index {index} is outside card {card_id}")]
     IndexOutOfBounds { card_id: String, index: usize },
+    #[error("card ID already exists or its file path is already used: {0}")]
+    DuplicateCard(String),
+    #[error("card entry ID {entry} does not match card ID {card}")]
+    CardEntryMismatch { entry: String, card: String },
+    #[error("card changed before the edit could be applied: {0}")]
+    CardChanged(String),
+    #[error("card index is outside the stack: {0}")]
+    CardIndexOutOfBounds(usize),
+    #[error("the final card cannot be deleted")]
+    CannotRemoveFinalCard,
+    #[error("start card must be changed before deleting card: {0}")]
+    CannotRemoveStartCard(String),
+    #[error("card title must not be empty")]
+    EmptyCardTitle,
+    #[error("start card changed before the edit could be applied")]
+    StartCardChanged,
 }
 
 #[cfg(test)]
@@ -194,6 +347,87 @@ mod tests {
         assert_eq!(
             error.to_string(),
             "object changed before the edit could be applied: title"
+        );
+    }
+
+    #[test]
+    fn card_insert_move_and_reverse_keep_manifest_in_sync() {
+        let mut project = project();
+        let original = project.clone();
+        let entry = FileEntry {
+            id: "detail".to_owned(),
+            file: "cards/002_detail.toml".to_owned(),
+        };
+        let card = Card {
+            id: "detail".to_owned(),
+            title: "Detail".to_owned(),
+            background: None,
+            objects: Vec::new(),
+        };
+        let insert = StackEdit::InsertCard {
+            index: 1,
+            entry,
+            card,
+        };
+
+        insert.apply(&mut project).expect("card should insert");
+        StackEdit::MoveCard {
+            card_id: "detail".to_owned(),
+            from: 1,
+            to: 0,
+        }
+        .apply(&mut project)
+        .expect("card should move");
+
+        assert_eq!(project.manifest.cards[0].id, "detail");
+        assert_eq!(project.cards[0].id, "detail");
+
+        StackEdit::MoveCard {
+            card_id: "detail".to_owned(),
+            from: 0,
+            to: 1,
+        }
+        .apply(&mut project)
+        .expect("card should move back");
+        insert
+            .reversed()
+            .apply(&mut project)
+            .expect("insert should reverse");
+        assert_eq!(project, original);
+    }
+
+    #[test]
+    fn start_card_must_change_before_removal() {
+        let mut project = project();
+        let entry = project.manifest.cards[0].clone();
+        let card = project.cards[0].clone();
+        StackEdit::InsertCard {
+            index: 1,
+            entry: FileEntry {
+                id: "detail".to_owned(),
+                file: "cards/002_detail.toml".to_owned(),
+            },
+            card: Card {
+                id: "detail".to_owned(),
+                title: "Detail".to_owned(),
+                background: None,
+                objects: Vec::new(),
+            },
+        }
+        .apply(&mut project)
+        .expect("second card should insert");
+
+        let error = StackEdit::RemoveCard {
+            index: 0,
+            entry,
+            card,
+        }
+        .apply(&mut project)
+        .expect_err("start card removal should fail");
+
+        assert_eq!(
+            error.to_string(),
+            "start card must be changed before deleting card: home"
         );
     }
 
