@@ -11,6 +11,28 @@ This repository intentionally proves only two things:
 
 It is a community prototype, not an official ArtCraft application.
 
+## Alpha release
+
+The first public alpha is **`v0.1.0-alpha.1`**. It is an intentionally small,
+experimental vertical slice for contributors and curious testers—not a stable
+application or stack format commitment.
+
+Prebuilt archives for 64-bit Linux, 64-bit Windows, and Apple Silicon macOS are
+available from [GitHub Releases](https://github.com/MoTechnicalities/cardcraft-prototype/releases).
+Each archive contains the executable, this README, the license, and the relay
+demo stack. Extract the archive and run `cardcraft-prototype` (or
+`cardcraft-prototype.exe` on Windows). The executable finds the bundled demo
+stack beside itself, even when launched from another working directory.
+
+The binaries are not code-signed. Windows SmartScreen or macOS Gatekeeper may
+therefore ask for confirmation. Linux users need a graphical desktop with
+standard X11 or Wayland runtime libraries to open the interactive canvas;
+`--validate` and `--render` remain headless.
+
+Expect missing features, format changes, and rough edges. Please report
+reproducible findings through
+[GitHub Issues](https://github.com/MoTechnicalities/cardcraft-prototype/issues).
+
 ## Why cards?
 
 Apple's HyperCard introduced many people to a radically approachable idea: a

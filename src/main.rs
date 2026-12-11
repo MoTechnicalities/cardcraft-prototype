@@ -149,6 +149,14 @@ fn invalid_argument(message: impl Into<String>) -> io::Error {
 }
 
 fn default_stack_path() -> PathBuf {
+    if let Ok(executable) = env::current_exe()
+        && let Some(directory) = executable.parent()
+    {
+        let bundled_demo = directory.join("demo-stack");
+        if bundled_demo.join("stack.toml").is_file() {
+            return bundled_demo;
+        }
+    }
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples/demo-stack")
 }
 
