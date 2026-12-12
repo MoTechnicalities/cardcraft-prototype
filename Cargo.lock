@@ -550,7 +550,7 @@ dependencies = [
 
 [[package]]
 name = "cardcraft-prototype"
-version = "0.2.0-alpha.7"
+version = "0.2.0-alpha.8"
 dependencies = [
  "craft",
  "eframe",

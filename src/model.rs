@@ -79,6 +79,12 @@ pub enum CardObject {
         height: f32,
         label: String,
         target: String,
+        #[serde(default = "default_button_fill")]
+        fill: String,
+        #[serde(default = "default_button_stroke")]
+        stroke: String,
+        #[serde(default = "default_button_text_color")]
+        text_color: String,
     },
     Image {
         id: String,
@@ -261,4 +267,16 @@ fn default_fill_color() -> String {
 
 fn default_stroke_color() -> String {
     "#0284c7".to_owned()
+}
+
+fn default_button_fill() -> String {
+    "#0891b2".to_owned()
+}
+
+fn default_button_stroke() -> String {
+    "#0e7490".to_owned()
+}
+
+fn default_button_text_color() -> String {
+    "#ffffff".to_owned()
 }

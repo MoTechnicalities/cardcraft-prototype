@@ -130,16 +130,27 @@ fn render_object(
             width,
             height,
             label,
+            fill,
+            stroke,
+            text_color,
             ..
         } => {
-            draw_rectangle(pixmap, *x, *y, *width, *height, BUTTON_FILL, BUTTON_FILL);
+            draw_rectangle(
+                pixmap,
+                *x,
+                *y,
+                *width,
+                *height,
+                parse_color(fill, BUTTON_FILL),
+                parse_color(stroke, BUTTON_FILL),
+            );
             draw_text(
                 pixmap,
                 fonts,
                 TextBox::new(*x, *y, *width, *height),
                 label,
                 18.0,
-                BUTTON_TEXT,
+                parse_color(text_color, BUTTON_TEXT),
                 TextAlignment::Center,
             );
             Ok(())

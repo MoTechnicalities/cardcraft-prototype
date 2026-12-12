@@ -50,6 +50,12 @@ enum ObjectAlignment {
     Bottom,
 }
 
+#[derive(Clone, Copy)]
+enum ObjectDistribution {
+    Horizontal,
+    Vertical,
+}
+
 struct ActiveGesture {
     id: GestureId,
     before: StackProject,
@@ -191,6 +197,9 @@ impl CardCraftApp {
                 height: 56.0,
                 label: "Go to card".to_owned(),
                 target,
+                fill: "#0891b2".to_owned(),
+                stroke: "#0e7490".to_owned(),
+                text_color: "#ffffff".to_owned(),
             },
         };
         if self.apply_edits(edit.label(), [edit]) {
@@ -550,6 +559,66 @@ impl CardCraftApp {
         self.apply_edits("Align Objects", edits.collect::<Vec<_>>());
     }
 
+    fn distribute_selected(&mut self, distribution: ObjectDistribution) {
+        let Some(card) = self.project.card(&self.current_card) else {
+            return;
+        };
+        let mut selected = card
+            .objects
+            .iter()
+            .filter(|object| self.is_selected(object.id()))
+            .cloned()
+            .collect::<Vec<_>>();
+        if selected.len() < 3 {
+            return;
+        }
+        selected.sort_by(|left, right| {
+            let left_position = left.position();
+            let right_position = right.position();
+            let order = match distribution {
+                ObjectDistribution::Horizontal => left_position.0.total_cmp(&right_position.0),
+                ObjectDistribution::Vertical => left_position.1.total_cmp(&right_position.1),
+            };
+            order.then_with(|| left.id().cmp(right.id()))
+        });
+        let total_size = selected
+            .iter()
+            .map(|object| match distribution {
+                ObjectDistribution::Horizontal => object.size().0,
+                ObjectDistribution::Vertical => object.size().1,
+            })
+            .sum::<f32>();
+        let first_start = match distribution {
+            ObjectDistribution::Horizontal => selected[0].position().0,
+            ObjectDistribution::Vertical => selected[0].position().1,
+        };
+        let last = selected.last().expect("three selected objects");
+        let last_end = match distribution {
+            ObjectDistribution::Horizontal => last.position().0 + last.size().0,
+            ObjectDistribution::Vertical => last.position().1 + last.size().1,
+        };
+        let gap = (last_end - first_start - total_size) / (selected.len() - 1) as f32;
+        let canvas = self.project.manifest.canvas;
+        let mut cursor = first_start;
+        let edits = selected.into_iter().filter_map(|before| {
+            let (x, y) = before.position();
+            let (width, height) = before.size();
+            let (target_x, target_y, size) = match distribution {
+                ObjectDistribution::Horizontal => (cursor, y, width),
+                ObjectDistribution::Vertical => (x, cursor, height),
+            };
+            cursor += size + gap;
+            let mut after = before.clone();
+            after.move_by(target_x - x, target_y - y, canvas);
+            (after != before).then(|| StackEdit::ReplaceObject {
+                card_id: self.current_card.clone(),
+                before,
+                after,
+            })
+        });
+        self.apply_edits("Distribute Objects", edits.collect::<Vec<_>>());
+    }
+
     fn set_mode(&mut self, mode: Mode) {
         self.mode = mode;
         if mode == Mode::Present {
@@ -895,6 +964,7 @@ impl CardCraftApp {
         let selection_count = self.selected_objects.len();
         let has_selection = selection_count > 0;
         let can_align = selection_count > 1;
+        let can_distribute = selection_count > 2;
         let rows = [
             Row::new(&["File"], "card.new", "New Card"),
             Row::new(&["File"], "card.duplicate", "Duplicate Card"),
@@ -975,6 +1045,18 @@ impl CardCraftApp {
             )
             .enabled(can_align),
             Row::new(&["Objects", "Align"], "object.align_bottom", "Bottom").enabled(can_align),
+            Row::new(
+                &["Objects", "Distribute"],
+                "object.distribute_horizontal",
+                "Horizontal Gaps",
+            )
+            .enabled(can_distribute),
+            Row::new(
+                &["Objects", "Distribute"],
+                "object.distribute_vertical",
+                "Vertical Gaps",
+            )
+            .enabled(can_distribute),
         ];
         let mut model = from_items(&["File", "Edit", "Go", "Tools", "Objects"], &rows);
         model.tag_menu("File", MenuRole::File);
@@ -1042,6 +1124,12 @@ impl CardCraftApp {
                 self.align_selected(ObjectAlignment::VerticalCenter);
             }
             "object.align_bottom" => self.align_selected(ObjectAlignment::Bottom),
+            "object.distribute_horizontal" => {
+                self.distribute_selected(ObjectDistribution::Horizontal);
+            }
+            "object.distribute_vertical" => {
+                self.distribute_selected(ObjectDistribution::Vertical);
+            }
             _ => {}
         }
     }
@@ -1158,16 +1246,20 @@ impl CardCraftApp {
                         changed |= ui
                             .add(egui::Slider::new(size, 10.0..=72.0).text("Text size"))
                             .changed();
-                        ui.label("Text color");
-                        changed |= ui.text_edit_singleline(color).changed();
+                        changed |= edit_hex_color(ui, "Text color", color, "#1f2937");
                     }
                     CardObject::Rectangle { fill, stroke, .. } => {
-                        ui.label("Fill");
-                        changed |= ui.text_edit_singleline(fill).changed();
-                        ui.label("Stroke");
-                        changed |= ui.text_edit_singleline(stroke).changed();
+                        changed |= edit_hex_color(ui, "Fill", fill, "#e0f2fe");
+                        changed |= edit_hex_color(ui, "Stroke", stroke, "#0284c7");
                     }
-                    CardObject::Button { label, target, .. } => {
+                    CardObject::Button {
+                        label,
+                        target,
+                        fill,
+                        stroke,
+                        text_color,
+                        ..
+                    } => {
                         ui.label("Label");
                         changed |= ui.text_edit_singleline(label).changed();
                         egui::ComboBox::from_label("Target card")
@@ -1179,6 +1271,9 @@ impl CardCraftApp {
                                         .changed();
                                 }
                             });
+                        changed |= edit_hex_color(ui, "Fill", fill, "#0891b2");
+                        changed |= edit_hex_color(ui, "Stroke", stroke, "#0e7490");
+                        changed |= edit_hex_color(ui, "Text color", text_color, "#ffffff");
                     }
                     CardObject::Image { asset, fit, .. } => {
                         ui.label("Stack-relative asset");
@@ -1419,19 +1514,32 @@ fn paint_object(
                 StrokeKind::Inside,
             );
         }
-        CardObject::Button { label, .. } => {
+        CardObject::Button {
+            label,
+            fill,
+            stroke,
+            text_color,
+            ..
+        } => {
+            let fill = parse_color(fill, Color32::from_rgb(8, 145, 178));
             let fill = if response.hovered() {
-                Color32::from_rgb(14, 116, 144)
+                darken_color(fill)
             } else {
-                Color32::from_rgb(8, 145, 178)
+                fill
             };
             ui.painter().rect_filled(rect, CornerRadius::same(8), fill);
+            ui.painter().rect_stroke(
+                rect,
+                CornerRadius::same(8),
+                Stroke::new(2.0, parse_color(stroke, Color32::from_rgb(14, 116, 144))),
+                StrokeKind::Inside,
+            );
             ui.painter().text(
                 rect.center(),
                 Align2::CENTER_CENTER,
                 label,
                 FontId::proportional(18.0 * scale),
-                Color32::WHITE,
+                parse_color(text_color, Color32::WHITE),
             );
         }
         CardObject::Image { fit, .. } => {
@@ -1620,6 +1728,30 @@ fn parse_color(value: &str, fallback: Color32) -> Color32 {
     Color32::from_rgb(red, green, blue)
 }
 
+fn edit_hex_color(ui: &mut egui::Ui, label: &str, value: &mut String, fallback: &str) -> bool {
+    let fallback_color = parse_color(fallback, Color32::BLACK);
+    let mut color = parse_color(value, fallback_color);
+    let mut changed = false;
+    ui.horizontal(|ui| {
+        ui.label(label);
+        if ui.color_edit_button_srgba(&mut color).changed() {
+            *value = format!("#{:02x}{:02x}{:02x}", color.r(), color.g(), color.b());
+            changed = true;
+        }
+        changed |= ui.text_edit_singleline(value).changed();
+    });
+    changed
+}
+
+fn darken_color(color: Color32) -> Color32 {
+    Color32::from_rgba_premultiplied(
+        (f32::from(color.r()) * 0.82).round() as u8,
+        (f32::from(color.g()) * 0.82).round() as u8,
+        (f32::from(color.b()) * 0.82).round() as u8,
+        color.a(),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use std::{fs, path::PathBuf};
@@ -1632,7 +1764,7 @@ mod tests {
 
     use crate::model::{CanvasSize, Card, CardObject, FileEntry, StackManifest, StackProject};
 
-    use super::{CardCraftApp, Mode, ObjectAlignment, ObjectOrder};
+    use super::{CardCraftApp, Mode, ObjectAlignment, ObjectDistribution, ObjectOrder};
 
     #[test]
     fn nonblank_stack_opens_in_present_mode() {
@@ -1764,6 +1896,9 @@ mod tests {
             height: 40.0,
             label: "Open".to_owned(),
             target: "card-1".to_owned(),
+            fill: "#0891b2".to_owned(),
+            stroke: "#0e7490".to_owned(),
+            text_color: "#ffffff".to_owned(),
         });
 
         app.delete_current_card();
@@ -1846,6 +1981,30 @@ mod tests {
             .map(|object| object.id())
             .collect::<Vec<_>>();
         assert_eq!(ids, ["first", "second", "third"]);
+    }
+
+    #[test]
+    fn horizontal_and_vertical_distribution_are_atomic() {
+        let mut app = CardCraftApp::new(project());
+        app.project.cards[0].objects = vec![
+            rectangle("first", 10.0, 10.0),
+            rectangle("second", 30.0, 30.0),
+            rectangle("third", 110.0, 110.0),
+        ];
+        app.saved_project = app.project.clone();
+        app.history = craft::behavior::EditHistory::new(&app.project);
+        app.selected_objects = vec!["first".to_owned(), "second".to_owned(), "third".to_owned()];
+
+        app.distribute_selected(ObjectDistribution::Horizontal);
+        assert_eq!(app.project.cards[0].objects[1].position(), (60.0, 30.0));
+        app.history_step(HistoryStep::Undo);
+        assert_eq!(app.project.cards[0].objects[1].position(), (30.0, 30.0));
+
+        app.distribute_selected(ObjectDistribution::Vertical);
+        assert_eq!(app.project.cards[0].objects[1].position(), (30.0, 60.0));
+        app.history_step(HistoryStep::Undo);
+        assert_eq!(app.project.cards[0].objects[1].position(), (30.0, 30.0));
+        assert!(!app.history.can_undo());
     }
 
     #[test]
