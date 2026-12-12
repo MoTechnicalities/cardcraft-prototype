@@ -74,6 +74,7 @@ pub struct CardCraftApp {
     dirty: bool,
     status: String,
     next_object_number: u32,
+    next_group_number: u32,
     next_gesture_id: GestureId,
     active_gesture: Option<ActiveGesture>,
     image_textures: HashMap<PathBuf, TextureHandle>,
@@ -105,6 +106,7 @@ impl CardCraftApp {
             dirty: false,
             status,
             next_object_number: 1,
+            next_group_number: 1,
             next_gesture_id: GestureId::new(1),
             active_gesture: None,
             image_textures: HashMap::new(),
@@ -135,6 +137,7 @@ impl CardCraftApp {
             index,
             object: CardObject::Text {
                 id: id.clone(),
+                group: None,
                 x: 80.0,
                 y: 80.0,
                 width: 280.0,
@@ -160,6 +163,7 @@ impl CardCraftApp {
             index,
             object: CardObject::Rectangle {
                 id: id.clone(),
+                group: None,
                 x: 100.0,
                 y: 100.0,
                 width: 220.0,
@@ -191,6 +195,7 @@ impl CardCraftApp {
             index,
             object: CardObject::Button {
                 id: id.clone(),
+                group: None,
                 x: 100.0,
                 y: 300.0,
                 width: 180.0,
@@ -352,18 +357,34 @@ impl CardCraftApp {
     }
 
     fn select_object(&mut self, id: &str, extend: bool) {
+        let selection = self
+            .project
+            .card(&self.current_card)
+            .and_then(|card| card.objects.iter().find(|object| object.id() == id))
+            .and_then(CardObject::group)
+            .and_then(|group| {
+                self.project.card(&self.current_card).map(|card| {
+                    card.objects
+                        .iter()
+                        .filter(|object| object.group() == Some(group))
+                        .map(|object| object.id().to_owned())
+                        .collect::<Vec<_>>()
+                })
+            })
+            .unwrap_or_else(|| vec![id.to_owned()]);
         if extend {
-            if let Some(index) = self
-                .selected_objects
-                .iter()
-                .position(|selected| selected == id)
-            {
-                self.selected_objects.remove(index);
+            if selection.iter().all(|id| self.is_selected(id)) {
+                self.selected_objects
+                    .retain(|selected| !selection.contains(selected));
             } else {
-                self.selected_objects.push(id.to_owned());
+                for id in selection {
+                    if !self.is_selected(&id) {
+                        self.selected_objects.push(id);
+                    }
+                }
             }
-        } else if !self.is_selected(id) {
-            self.selected_objects = vec![id.to_owned()];
+        } else if !selection.iter().all(|id| self.is_selected(id)) {
+            self.selected_objects = selection;
         }
     }
 
@@ -433,22 +454,35 @@ impl CardCraftApp {
     }
 
     fn insert_object_copies(&mut self, objects: Vec<CardObject>, label: &'static str) {
-        let Some(card) = self.project.card(&self.current_card) else {
+        let Some((mut used, first_index)) = self.project.card(&self.current_card).map(|card| {
+            (
+                card.objects
+                    .iter()
+                    .map(|object| object.id().to_owned())
+                    .collect::<std::collections::HashSet<_>>(),
+                card.objects.len(),
+            )
+        }) else {
             return;
         };
-        let mut used = card
-            .objects
-            .iter()
-            .map(|object| object.id().to_owned())
-            .collect::<std::collections::HashSet<_>>();
-        let first_index = card.objects.len();
         let mut edits = Vec::with_capacity(objects.len());
         let mut selection = Vec::with_capacity(objects.len());
+        let mut copied_groups: HashMap<String, String> = HashMap::new();
         let offset = 20.0 * self.paste_count as f32;
         for (offset_index, mut object) in objects.into_iter().enumerate() {
             let id = unique_copy_id(object.id(), &used);
             used.insert(id.clone());
             object.set_id(id.clone());
+            if let Some(group) = object.group().map(str::to_owned) {
+                let copied_group = if let Some(group) = copied_groups.get(&group) {
+                    group.clone()
+                } else {
+                    let copied_group = self.next_group_id();
+                    copied_groups.insert(group, copied_group.clone());
+                    copied_group
+                };
+                object.set_group(Some(copied_group));
+            }
             object.move_by(offset, offset, self.project.manifest.canvas);
             edits.push(StackEdit::InsertObject {
                 card_id: self.current_card.clone(),
@@ -459,6 +493,56 @@ impl CardCraftApp {
         }
         if self.apply_edits(label, edits) {
             self.selected_objects = selection;
+        }
+    }
+
+    fn group_selected(&mut self) {
+        if self.selected_objects.len() < 2 {
+            return;
+        }
+        let group = self.next_group_id();
+        let Some(card) = self.project.card(&self.current_card) else {
+            return;
+        };
+        let edits = card
+            .objects
+            .iter()
+            .filter(|object| self.is_selected(object.id()))
+            .filter_map(|before| {
+                let mut after = before.clone();
+                after.set_group(Some(group.clone()));
+                (after != *before).then(|| StackEdit::ReplaceObject {
+                    card_id: self.current_card.clone(),
+                    before: before.clone(),
+                    after,
+                })
+            })
+            .collect::<Vec<_>>();
+        if self.apply_edits("Group Objects", edits) {
+            self.status = format!("Grouped {} objects", self.selected_objects.len());
+        }
+    }
+
+    fn ungroup_selected(&mut self) {
+        let Some(card) = self.project.card(&self.current_card) else {
+            return;
+        };
+        let edits = card
+            .objects
+            .iter()
+            .filter(|object| self.is_selected(object.id()) && object.group().is_some())
+            .map(|before| {
+                let mut after = before.clone();
+                after.set_group(None);
+                StackEdit::ReplaceObject {
+                    card_id: self.current_card.clone(),
+                    before: before.clone(),
+                    after,
+                }
+            })
+            .collect::<Vec<_>>();
+        if self.apply_edits("Ungroup Objects", edits) {
+            self.status = format!("Ungrouped {} objects", self.selected_objects.len());
         }
     }
 
@@ -922,6 +1006,14 @@ impl CardCraftApp {
             self.duplicate_selected();
             return;
         }
+        if input.modifiers.command && input.key_pressed(egui::Key::G) {
+            if input.modifiers.shift {
+                self.ungroup_selected();
+            } else {
+                self.group_selected();
+            }
+            return;
+        }
         if input.key_pressed(egui::Key::Delete) || input.key_pressed(egui::Key::Backspace) {
             self.delete_selected();
             return;
@@ -957,6 +1049,22 @@ impl CardCraftApp {
         }
     }
 
+    fn next_group_id(&mut self) -> String {
+        loop {
+            let candidate = format!("group-{}", self.next_group_number);
+            self.next_group_number += 1;
+            let exists = self
+                .project
+                .cards
+                .iter()
+                .flat_map(|card| &card.objects)
+                .any(|object| object.group() == Some(candidate.as_str()));
+            if !exists {
+                return candidate;
+            }
+        }
+    }
+
     fn menu_bar(&mut self, root_ui: &mut egui::Ui) {
         let current_index = self.current_card_index().unwrap_or(0);
         let can_delete_card =
@@ -965,6 +1073,11 @@ impl CardCraftApp {
         let has_selection = selection_count > 0;
         let can_align = selection_count > 1;
         let can_distribute = selection_count > 2;
+        let can_ungroup = self.project.card(&self.current_card).is_some_and(|card| {
+            card.objects
+                .iter()
+                .any(|object| self.is_selected(object.id()) && object.group().is_some())
+        });
         let rows = [
             Row::new(&["File"], "card.new", "New Card"),
             Row::new(&["File"], "card.duplicate", "Duplicate Card"),
@@ -1009,6 +1122,8 @@ impl CardCraftApp {
                 .enabled(self.mode == Mode::Author),
             Row::new(&["Objects"], "object.add_button", "New Button")
                 .enabled(self.mode == Mode::Author),
+            Row::new(&["Objects"], "object.group", "Group").enabled(selection_count > 1),
+            Row::new(&["Objects"], "object.ungroup", "Ungroup").enabled(can_ungroup),
             Row::new(
                 &["Objects", "Order"],
                 "object.bring_to_front",
@@ -1110,6 +1225,8 @@ impl CardCraftApp {
             "object.add_text" => self.add_text(),
             "object.add_rectangle" => self.add_rectangle(),
             "object.add_button" => self.add_button(),
+            "object.group" => self.group_selected(),
+            "object.ungroup" => self.ungroup_selected(),
             "object.bring_to_front" => self.reorder_selected(ObjectOrder::BringToFront),
             "object.bring_forward" => self.reorder_selected(ObjectOrder::BringForward),
             "object.send_backward" => self.reorder_selected(ObjectOrder::SendBackward),
@@ -1771,6 +1888,7 @@ mod tests {
         let mut project = project();
         project.cards[0].objects.push(CardObject::Text {
             id: "title".to_owned(),
+            group: None,
             x: 10.0,
             y: 10.0,
             width: 100.0,
@@ -1890,6 +2008,7 @@ mod tests {
         app.run_command("card.new");
         app.project.cards[0].objects.push(CardObject::Button {
             id: "open-new".to_owned(),
+            group: None,
             x: 10.0,
             y: 10.0,
             width: 100.0,
@@ -2008,10 +2127,62 @@ mod tests {
     }
 
     #[test]
+    fn groups_select_move_copy_and_undo_as_one_unit() {
+        let mut app = CardCraftApp::new(project());
+        app.project.cards[0].objects = vec![
+            rectangle("first", 10.0, 10.0),
+            rectangle("second", 40.0, 10.0),
+            rectangle("third", 90.0, 10.0),
+        ];
+        app.saved_project = app.project.clone();
+        app.history = craft::behavior::EditHistory::new(&app.project);
+        app.selected_objects = vec!["first".to_owned(), "second".to_owned()];
+
+        app.group_selected();
+        let group = app.project.cards[0].objects[0]
+            .group()
+            .expect("first object should be grouped")
+            .to_owned();
+        assert_eq!(
+            app.project.cards[0].objects[1].group(),
+            Some(group.as_str())
+        );
+        assert_eq!(app.project.cards[0].objects[2].group(), None);
+
+        app.selected_objects.clear();
+        app.select_object("first", false);
+        assert_eq!(app.selected_objects, ["first", "second"]);
+        app.move_selected(Vec2::new(5.0, 0.0), false);
+        assert_eq!(app.project.cards[0].objects[0].position().0, 15.0);
+        assert_eq!(app.project.cards[0].objects[1].position().0, 45.0);
+
+        app.duplicate_selected();
+        let copied_group = app.project.cards[0].objects[3]
+            .group()
+            .expect("copied objects should remain grouped")
+            .to_owned();
+        assert_ne!(copied_group, group);
+        assert_eq!(
+            app.project.cards[0].objects[4].group(),
+            Some(copied_group.as_str())
+        );
+
+        app.ungroup_selected();
+        assert_eq!(app.project.cards[0].objects[3].group(), None);
+        assert_eq!(app.project.cards[0].objects[4].group(), None);
+        app.history_step(HistoryStep::Undo);
+        assert_eq!(
+            app.project.cards[0].objects[3].group(),
+            Some(copied_group.as_str())
+        );
+    }
+
+    #[test]
     fn drag_updates_form_one_undo_step() {
         let mut app = CardCraftApp::new(project());
         app.project.cards[0].objects.push(CardObject::Text {
             id: "title".to_owned(),
+            group: None,
             x: 10.0,
             y: 10.0,
             width: 100.0,
@@ -2041,6 +2212,7 @@ mod tests {
         app.project.cards[0].objects = vec![
             CardObject::Rectangle {
                 id: "first".to_owned(),
+                group: None,
                 x: 10.0,
                 y: 10.0,
                 width: 40.0,
@@ -2050,6 +2222,7 @@ mod tests {
             },
             CardObject::Rectangle {
                 id: "second".to_owned(),
+                group: None,
                 x: 60.0,
                 y: 10.0,
                 width: 40.0,
@@ -2073,6 +2246,7 @@ mod tests {
     fn rectangle(id: &str, x: f32, y: f32) -> CardObject {
         CardObject::Rectangle {
             id: id.to_owned(),
+            group: None,
             x,
             y,
             width: 20.0,

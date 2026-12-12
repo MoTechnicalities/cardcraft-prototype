@@ -50,6 +50,8 @@ pub struct Background {
 pub enum CardObject {
     Text {
         id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        group: Option<String>,
         x: f32,
         y: f32,
         width: f32,
@@ -62,6 +64,8 @@ pub enum CardObject {
     },
     Rectangle {
         id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        group: Option<String>,
         x: f32,
         y: f32,
         width: f32,
@@ -73,6 +77,8 @@ pub enum CardObject {
     },
     Button {
         id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        group: Option<String>,
         x: f32,
         y: f32,
         width: f32,
@@ -88,6 +94,8 @@ pub enum CardObject {
     },
     Image {
         id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        group: Option<String>,
         x: f32,
         y: f32,
         width: f32,
@@ -133,6 +141,24 @@ impl CardObject {
             | Self::Rectangle { id, .. }
             | Self::Button { id, .. }
             | Self::Image { id, .. } => *id = value,
+        }
+    }
+
+    pub fn group(&self) -> Option<&str> {
+        match self {
+            Self::Text { group, .. }
+            | Self::Rectangle { group, .. }
+            | Self::Button { group, .. }
+            | Self::Image { group, .. } => group.as_deref(),
+        }
+    }
+
+    pub fn set_group(&mut self, value: Option<String>) {
+        match self {
+            Self::Text { group, .. }
+            | Self::Rectangle { group, .. }
+            | Self::Button { group, .. }
+            | Self::Image { group, .. } => *group = value,
         }
     }
 

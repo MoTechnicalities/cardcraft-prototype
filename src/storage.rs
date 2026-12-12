@@ -292,6 +292,12 @@ fn validate_objects(
         } else if !object_ids.insert(object.id()) {
             errors.push(format!("{owner} has duplicate object id '{}'", object.id()));
         }
+        if object.group().is_some_and(|group| group.trim().is_empty()) {
+            errors.push(format!(
+                "{owner} object '{}' has an empty group id",
+                object.id()
+            ));
+        }
 
         let (x, y) = object.position();
         let (width, height) = object.size();
@@ -517,6 +523,18 @@ background = "standard"
     }
 
     #[test]
+    fn object_groups_survive_save_and_reload() {
+        let directory = fixture();
+        let mut project = load_stack(directory.path()).expect("fixture should load");
+        project.cards[0].objects[0].set_group(Some("group-1".to_owned()));
+
+        save_stack(&project).expect("grouped fixture should save");
+        let reloaded = load_stack(directory.path()).expect("saved fixture should reload");
+
+        assert_eq!(reloaded.cards[0].objects[0].group(), Some("group-1"));
+    }
+
+    #[test]
     fn save_removes_only_deleted_card_files() {
         let directory = fixture();
         let mut project = load_stack(directory.path()).expect("fixture should load");
@@ -546,6 +564,22 @@ background = "standard"
         let error = load_stack(directory.path()).expect_err("missing target should fail");
         assert!(
             matches!(error, StackError::Validation(message) if message.contains("targets missing card 'missing'"))
+        );
+    }
+
+    #[test]
+    fn empty_object_group_is_rejected() {
+        let directory = fixture();
+        let home_path = directory.path().join("cards/home.toml");
+        fs::write(
+            &home_path,
+            HOME.replace("id = \"next\"", "id = \"next\"\ngroup = \"\""),
+        )
+        .expect("fixture should update");
+
+        let error = load_stack(directory.path()).expect_err("empty group should fail");
+        assert!(
+            matches!(error, StackError::Validation(message) if message.contains("empty group id"))
         );
     }
 

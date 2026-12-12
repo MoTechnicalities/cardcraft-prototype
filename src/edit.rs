@@ -490,6 +490,7 @@ mod tests {
     fn text(id: &str, x: f32) -> CardObject {
         CardObject::Text {
             id: id.to_owned(),
+            group: None,
             x,
             y: 10.0,
             width: 100.0,

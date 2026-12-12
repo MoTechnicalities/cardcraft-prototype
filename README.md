@@ -17,7 +17,7 @@ The latest public alpha is **`v0.1.0-alpha.2`**. It is an intentionally small,
 experimental vertical slice for contributors and curious testers—not a stable
 application or stack format commitment.
 
-The current development build is **`0.2.0-alpha.8`** and begins the
+The current development build is **`0.2.0-alpha.9`** and begins the
 Craft-aligned editing milestone described below. It has not yet been published
 as a GitHub release.
 
@@ -130,6 +130,11 @@ The original two-card relay troubleshooting stack remains in
   selected edges or centers through undoable typed edits.
 - Distribute three or more selected objects with equal horizontal or vertical
   gaps in one undoable operation.
+- Group and ungroup objects with Ctrl/Cmd+G and Ctrl/Cmd+Shift+G. Selecting a
+  grouped member selects the group so move, delete, copy, order, align, and
+  distribute operations treat it as one unit.
+- Preserve groups through transparent TOML IDs and assign fresh group IDs to
+  duplicated or pasted groups so copies remain independent.
 - Choose text, rectangle, and button colors visually or enter exact hexadecimal
   values; buttons now persist independent fill, outline, and label colors.
 - Navigate between cards through button targets.
@@ -314,7 +319,7 @@ render a changed card, inspect the PNG, and compare the result in CI without lau
 
 ## Next useful contributions
 
-1. Add object grouping, ungrouping, reusable style presets, and line objects.
+1. Add reusable style presets, line objects, and drawing tools.
 2. Move canvas navigation, snapping, guides, and tool gestures onto
    `craft-ui-canvas`.
 3. Add shared-background creation, assignment, editing, and reordering through
